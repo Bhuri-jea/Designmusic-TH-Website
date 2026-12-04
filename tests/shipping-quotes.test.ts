@@ -65,6 +65,12 @@ test('quote checkout rejects foreign, unapproved and expired requests before sta
  f.row={...f.row,expiresAt:'2026-10-19T00:00:00Z'};
  await assert.rejects(checkoutShippingQuote(request,{quoteId:id},f.deps),/shipping_quote_not_ready/);
 });
+test('manual quote checkout preserves the quote when checkout is paused',async()=>{
+ const f=fixture();f.row={...f.row,status:'quoted',shippingService:'ems_local',shippingAmount:8000,expiresAt:'2026-10-27T00:00:00Z'};
+ f.deps.pay=async(_request:Request,_body:any)=>{f.calls.push({name:'checkout_paused'});throw Object.assign(new Error('checkout_paused'),{code:'checkout_paused'});};
+ await assert.rejects(checkoutShippingQuote(new Request('https://shop.test'),{quoteId:id},f.deps),error=>(error as any).code==='checkout_paused');
+ assert.equal(f.row.orderId,null);assert.equal(f.row.status,'quoted');assert.ok(f.calls.some(call=>call.name==='checkout_paused'));
+});
 test('customer quote responses omit internal identity, fingerprint and approval metadata',()=>{
  const row=publicShippingQuote({id,customerId:'secret',cartFingerprint:'secret',approvedBy:'secret',version:3});
  assert.equal('customerId' in row,false);assert.equal('cartFingerprint' in row,false);assert.equal('approvedBy' in row,false);

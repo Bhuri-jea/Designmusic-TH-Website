@@ -51,6 +51,10 @@ export function paymentCredentials(env = getEnv) {
         key, webhookSecret, live
     };
 }
+function requireCheckoutEnabled(live:boolean,env:(name:string)=>string|undefined):void{
+    const setting=env('PAYMENT_CHECKOUT_ENABLED');
+    if(live?setting!=='true':setting!==undefined&&setting!=='true')throw new HttpError(503,'checkout_paused');
+}
 export function paymentConfig(env = getEnv, configuredCountries?: string[]) {
     const credentials = paymentCredentials(env);
     const rawOrigin = env('APP_ORIGIN');
@@ -115,9 +119,11 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     orderId: string;
     url: string;
 }> {
-    // Validate credentials/origin before reads; destinations come from the storefront below.
-    let config = paymentConfig(deps.env, ['TH']);
     const customer = await deps.customer(request);
+    const credentials=paymentCredentials(deps.env);
+    requireCheckoutEnabled(credentials.live,deps.env);
+    // Validate origin/destinations only after the authenticated checkout gate.
+    let config = paymentConfig(deps.env, ['TH']);
     if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId'].includes(k)) || !uuid(body.requestKey))
         throw new HttpError(400, 'invalid_checkout');
     let storefront:any=null,inventory:any[]=[];
@@ -276,6 +282,7 @@ export async function resumeCheckout(request: Request, body: Record<string, unkn
     if (!order.checkoutSessionId || !order.checkoutUrl)
         throw new HttpError(409, 'checkout_requires_review');
     const config = paymentCredentials(deps.env);
+    requireCheckoutEnabled(config.live,deps.env);
     const session = await deps.stripe(config.key).retrieve(order.checkoutSessionId, { timeout: 8000, maxNetworkRetries: 0 });
     sessionMatches(session, order, config.live);
     const databaseExpiry = Date.parse(order.expiresAt);

@@ -108,7 +108,7 @@
         code==='attempt_limit'?t('flow.attemptLimit'):
         code==='stock_unavailable'||code==='database_conflict'||code==='invalid_cart'?stockMessage():
         code==='checkout_requires_review'||code==='checkout_not_active'||code==='checkout_conflict'?t('flow.review'):
-        code==='payment_configuration_unavailable'?t('flow.unavailable'):code==='shipping_rate_unconfigured'||code==='shipping_fx_unconfigured'||code==='product_weight_unconfigured'?t('flow.unavailable'):t('flow.failed');
+        code==='checkout_paused'?t('flow.checkoutPaused'):code==='payment_configuration_unavailable'?t('flow.unavailable'):code==='shipping_rate_unconfigured'||code==='shipping_fx_unconfigured'||code==='product_weight_unconfigured'?t('flow.unavailable'):t('flow.failed');
     } finally {
       isCheckingOut = false;
     }

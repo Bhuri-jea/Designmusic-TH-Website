@@ -30,6 +30,7 @@
    const code=error instanceof CheckoutError?error.code:'checkout_unavailable';
    if(code==='sign_in_required')state='signInRequired';
    else if(code==='payment_confirmation_pending'){resumeMessage=t('flow.paymentSubmitted');await refresh();}
+   else if(code==='checkout_paused')resumeMessage=t('flow.checkoutPausedOrder');
    else if(code==='checkout_expired'||code==='checkout_not_active'){resumeMessage=t('flow.resumeExpired');await refresh();}
    else if(code==='checkout_requires_review'||code==='payment_metadata_mismatch')state='review';
    else resumeMessage=t('flow.resumeUnavailable');

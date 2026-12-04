@@ -22,13 +22,15 @@ const body = {
 };
 function fixture() {
     let order: OrderRecord | null = null;
+    const envValues:Record<string,string|undefined>={...values};
+    const providerCalls:string[]=[];
     const calls: {
         name: string;
         args: Record<string, unknown>;
     }[] = [];
     const creates: unknown[] = [];
     const deps: PaymentDependencies = {
-        env: n => values[n], now: () => Date.now(), customer: async () => customer,
+        env: n => envValues[n], now: () => Date.now(), customer: async () => customer,
         shippingQuote: async (_items, locale, country, method) => ({
             currency: locale === 'ja' ? 'jpy' : locale === 'th' ? 'thb' : 'usd',
             amount: 0, weightGrams: 20, method: method as 'ems_local', country: country as string,
@@ -71,19 +73,21 @@ function fixture() {
         },
         stripe: () => ({
             create: async (params, options) => {
+                providerCalls.push('create');
                 creates.push({
                     params, options
                 });
                 return {
                     ...session(order!), url: 'https://checkout.stripe.com/c/pay', expires_at: params.expires_at!, status: 'open'
                 } as unknown as Stripe.Checkout.Session;
-            }, retrieve: async () => ({
+            }, retrieve: async () => {
+                providerCalls.push('retrieve');return {
                 ...session(order!), status: 'open', payment_status: 'unpaid'
-            } as unknown as Stripe.Checkout.Session)
+            } as unknown as Stripe.Checkout.Session;}
         })
     };
     return {
-        deps, calls, creates, get order() {
+        deps, calls, creates, providerCalls, envValues, get order() {
             return order;
         }, set order(value) {
             order = value;
@@ -116,6 +120,64 @@ test('customer resumes the same verified open Checkout session without creating 
  const second=await resumeCheckout(request,{orderId:key},f.deps);
  assert.deepEqual(first,{orderId:key,url:'https://checkout.stripe.com/c/pay'});
  assert.deepEqual(second,first);assert.equal(f.creates.length,created);
+});
+
+test('checkout pause rejects new orders before reads, writes or Stripe calls and preserves retry after enabling',async()=>{
+ const f=fixture();f.envValues.PAYMENT_CHECKOUT_ENABLED='false';const request=new Request('https://shop.example.test/api/checkout');
+ await assert.rejects(checkout(request,body,f.deps),error=>(error as HttpError).code==='checkout_paused');
+ assert.deepEqual(f.calls,[]);assert.deepEqual(f.providerCalls,[]);assert.deepEqual(f.creates,[]);
+ f.envValues.PAYMENT_CHECKOUT_ENABLED='true';
+ assert.equal((await checkout(request,body,f.deps)).orderId,key);
+ assert.equal(f.creates.length,1);
+});
+
+test('checkout pause rejects malformed values and live checkout requires explicit enablement',async()=>{
+ for(const value of ['false','yes','TRUE','1']){
+  const f=fixture();f.envValues.PAYMENT_CHECKOUT_ENABLED=value;
+  await assert.rejects(checkout(new Request('https://shop.example.test'),body,f.deps),error=>(error as HttpError).code==='checkout_paused');
+  assert.equal(f.calls.length,0);assert.deepEqual(f.providerCalls,[]);
+ }
+ const blankIsUnset=fixture();blankIsUnset.envValues.PAYMENT_CHECKOUT_ENABLED=undefined;
+ assert.equal((await checkout(new Request('https://shop.example.test'),body,blankIsUnset.deps)).orderId,key);
+ const live=fixture();live.envValues.STRIPE_SECRET_KEY='sk_live_dummy';live.envValues.PAYMENT_LIVE_ENABLED='true';delete live.envValues.PAYMENT_CHECKOUT_ENABLED;
+ await assert.rejects(checkout(new Request('https://shop.example.test'),body,live.deps),error=>(error as HttpError).code==='checkout_paused');
+ assert.equal(live.calls.length,0);assert.deepEqual(live.providerCalls,[]);
+});
+
+test('paused checkout still authenticates the customer before returning the pause error',async()=>{
+ const f=fixture();f.envValues.PAYMENT_CHECKOUT_ENABLED='false';f.deps.customer=async()=>{throw new HttpError(401,'unauthenticated');};
+ await assert.rejects(checkout(new Request('https://shop.example.test'),body,f.deps),error=>(error as HttpError).code==='unauthenticated');
+ assert.equal(f.calls.length,0);assert.deepEqual(f.providerCalls,[]);
+});
+
+test('manual quote checkout delegates to the checkout pause before linking or creating an order',async()=>{
+ const f=fixture();f.envValues.PAYMENT_CHECKOUT_ENABLED='false';
+ const cart=await quoteCart({items:body.items,locale:body.locale,prices:{'endplug-plain':{usd:1500}}});
+ const approved={id:key,customerId:customer.id,status:'quoted',locale:body.locale,currency:'usd',cartFingerprint:cart.fingerprint,items:cart.lines,amountSubtotal:3000,shippingAmount:8000,weightGrams:3000,country:'TH',shippingService:'ems_local',address:{line1:'Address',city:'Bangkok',postal_code:'10120',country:'TH'},recipient:{name:'Buyer'},expiresAt:new Date(Date.now()+86400000).toISOString(),version:2};
+ f.deps.rpc=async<T>(name:string,args:Record<string,unknown>)=>{f.calls.push({name,args});if(name==='shipping_quote_record')return approved as T;throw Error('unexpected RPC');};
+ await assert.rejects(checkout(new Request('https://shop.example.test'),{...body,quoteId:key},f.deps),error=>(error as HttpError).code==='checkout_paused');
+ assert.deepEqual(f.calls,[]);assert.deepEqual(f.providerCalls,[]);assert.equal(f.creates.length,0);
+});
+
+test('signed payment ingestion, reconciliation and owned history remain available during checkout pause',async()=>{
+ const events=fixture();await checkout(new Request('https://shop.example.test'),body,events.deps);events.envValues.PAYMENT_CHECKOUT_ENABLED='false';
+ const signedEvent=signed(session(events.order!) as any);
+ await processWebhook(signedEvent.payload,signedEvent.signature,events.deps);
+ assert.ok(events.calls.some(call=>call.name==='apply_stripe_event'));
+ const reconcile=fixture();await checkout(new Request('https://shop.example.test'),body,reconcile.deps);reconcile.envValues.PAYMENT_CHECKOUT_ENABLED='false';
+ const originalSelect=reconcile.deps.select;reconcile.deps.select=async<T>(table:string,filters:Record<string,string>)=>table==='orders'?[{id:key}] as T[]:originalSelect<T>(table,filters);
+ const reconciliation=await reconcilePayments(reconcile.deps);
+ assert.equal(reconciliation.checked,1);assert.ok(reconcile.providerCalls.includes('retrieve'));
+ const history=fixture();await checkout(new Request('https://shop.example.test'),body,history.deps);history.envValues.PAYMENT_CHECKOUT_ENABLED='false';history.providerCalls.length=0;
+ const rows=await ownedOrders(new Request('https://shop.example.test'),undefined,history.deps);
+ assert.ok(rows.length);assert.equal(history.providerCalls.length,0);
+});
+
+test('resuming an owned hosted session is paused before any provider read or URL return',async()=>{
+ const f=fixture();await checkout(new Request('https://shop.example.test'),body,f.deps);f.providerCalls.length=0;f.calls.length=0;
+ f.envValues.PAYMENT_CHECKOUT_ENABLED='false';
+ await assert.rejects(resumeCheckout(new Request('https://shop.example.test'),{orderId:key},f.deps),error=>(error as HttpError).code==='checkout_paused');
+ assert.ok(f.calls.some(call=>call.name==='order_record'));assert.equal(f.providerCalls.length,0);
 });
 
 test('new checkout policy does not return an open session after stock becomes unavailable',async()=>{
@@ -499,7 +561,7 @@ test('protected Stripe key changes cannot retry an uncertain order in another ac
     };
     for (const secret of ['sk_test_another_account', 'sk_live_another_mode', 'rk_test_another_account', 'rk_live_another_mode']) {
         f.deps.env = n => ({
-            ...values, STRIPE_SECRET_KEY: secret, PAYMENT_LIVE_ENABLED: 'true'
+            ...f.envValues, STRIPE_SECRET_KEY: secret, PAYMENT_LIVE_ENABLED: 'true', PAYMENT_CHECKOUT_ENABLED:'true'
         })[n];
         await assert.rejects(checkout(new Request('https://shop.example.test'), body, f.deps), /checkout_conflict/);
     }
