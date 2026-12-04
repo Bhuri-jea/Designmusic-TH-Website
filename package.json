@@ -35,6 +35,10 @@
     "@types/node": "24.19.4"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.1.2"
+    },
     "@vercel/routing-utils": {
       "path-to-regexp": "6.3.0"
     }
