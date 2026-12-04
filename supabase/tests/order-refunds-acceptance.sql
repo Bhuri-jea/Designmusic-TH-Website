@@ -83,7 +83,9 @@ begin
  if (select on_hand from public.inventory where sku='endplug-plain')<>before_stock then raise exception 'external refund blindly restocked goods';end if;
  if exists(select 1 from public.order_cancellations where order_id=external_id) then raise exception 'external refund invented restock decision';end if;
  if has_function_privilege('authenticated','public.record_order_refund(text,uuid,text,bigint,text,text,timestamptz,uuid)','execute') then raise exception 'customer can mark own refund';end if;
- if has_function_privilege('anon','public.begin_order_cancellation(uuid,text,jsonb,text)','execute') then raise exception 'anonymous cancellation RPC exposed';end if;
+ if to_regprocedure('public.begin_order_cancellation(uuid,text,jsonb,text,text)') is not null then raise exception 'old cancellation RPC overload remains';end if;
+ if has_function_privilege('anon','public.begin_order_cancellation(uuid,text,jsonb,text,text,boolean)','execute') or has_function_privilege('authenticated','public.begin_order_cancellation(uuid,text,jsonb,text,text,boolean)','execute') then raise exception 'untrusted cancellation RPC exposed';end if;
+ if not has_function_privilege('service_role','public.begin_order_cancellation(uuid,text,jsonb,text,text,boolean)','execute') then raise exception 'service role cancellation RPC permission missing';end if;
  if has_function_privilege('authenticated','public.admin_cancellation_queue()','execute') or has_function_privilege('anon','public.admin_shipping_record(uuid)','execute') then raise exception 'seller email projection exposed';end if;
  if not has_function_privilege('service_role','public.record_order_refund(text,uuid,text,bigint,text,text,timestamptz,uuid)','execute') then raise exception 'refund worker permission missing';end if;
  raise notice 'PASS: paid cancellation, pending/failed/succeeded refunds, idempotent stock and email, shipment protection, external refund, restricted grants';

@@ -36,10 +36,13 @@
 ## Checkout And Auth
 
 - Checkout is implemented in [checkout.ts](src/pages/api/checkout.ts) and requires `STRIPE_SECRET_KEY` for real Stripe requests.
-- Treat all browser cart fields as untrusted. Checkout accepts canonical identifiers/options/quantity/locale/request key, derives prices on the server (en/zh-CN USD, ja JPY, th THB), and reserves stock atomically. Only verified Stripe events authorize paid state.
+- Treat all browser cart fields as untrusted. Checkout accepts canonical identifiers/options/quantity/locale/request key and derives prices on the server (en/zh-CN USD, ja JPY, th THB). Current pay-to-secure orders check stock before checkout and allocate atomically after verified payment; a paid shortage enters held seller review/refund. Preserve legacy order holds until verified resolution. A browser return never authorizes paid state; verified Stripe events or validated server-side provider reconciliation do.
 - Auth uses `auth-astro` and stable Google provider subjects. Customer/admin APIs enforce server ownership/allowlists; `.env.example` documents protected configuration. Stock seeds remain zero until actual counts are known.
 
 ## Change And Validation Rules
+
+- Payment team workflow: Aus (`docs/agents/Aus.md`, GPT-6.2 Sol) owns finance/payment decisions; Mai reviews customer scenarios and returns issues to Aus; Aus resolves and hands work to Pete for architecture, then Wal for implementation. See `docs/website-agent-plan.md` for current evidence and work status.
+- The owner's 4 December 2026 instruction permits PC/Stripe access and website launch work for the Thailand business at `designmusic-th.com`. Do not cause real charges, refunds, transfers, payouts or paid-service costs. Use disposable test-mode transactions; open public payments only after launch readiness is evidenced and accepted by Aus. Existing authorization persists across handoffs.
 
 - Keep edits focused and preserve the existing Astro/Svelte boundaries.
 - When changing shared routes, translations, product metadata, or checkout, verify both the default English route and at least one prefixed locale.

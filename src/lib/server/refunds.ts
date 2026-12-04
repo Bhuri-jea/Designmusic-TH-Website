@@ -21,7 +21,8 @@ async function recordRefund(refund:Stripe.Refund,order:OrderRecord,pi:string,dep
 
 export async function cancelOrder(request:Request,body:Record<string,unknown>,deps=refundDependencies):Promise<{order:OrderRecord;needsReview?:boolean}>{
  const actor=await deps.admin(request);assertSameOrigin(request);
- if(Object.keys(body).some(key=>!['orderId','reason','restock','expectedStatus'].includes(key))||body.expectedStatus!==undefined&&!['pending','failed','paid','review'].includes(String(body.expectedStatus))||!uuid(body.orderId)||typeof body.reason!=='string'||!body.reason.trim()||body.reason.trim().length>1000||!body.restock||typeof body.restock!=='object'||Array.isArray(body.restock)
+ if(body.confirmRestockReview!==undefined&&typeof body.confirmRestockReview!=='boolean'||body.confirmRestockReview===true&&body.expectedStatus!=='paid')throw new HttpError(400,'invalid_cancellation');
+ if(Object.keys(body).some(key=>!['orderId','reason','restock','expectedStatus','confirmRestockReview'].includes(key))||body.expectedStatus!==undefined&&!['pending','failed','paid','review'].includes(String(body.expectedStatus))||!uuid(body.orderId)||typeof body.reason!=='string'||!body.reason.trim()||body.reason.trim().length>1000||!body.restock||typeof body.restock!=='object'||Array.isArray(body.restock)
   ||Object.entries(body.restock).some(([sku,quantity])=>!sku||sku.length>120||/[\u0000-\u001f\u007f]/.test(sku)||!Number.isInteger(quantity)||(quantity as number)<0||(quantity as number)>10))throw new HttpError(400,'invalid_cancellation');
  const config=paymentCredentials(deps.env),stripe=deps.stripe(config.key);
  // A pending form cannot make a restock decision for stock that has since been
@@ -44,7 +45,12 @@ export async function cancelOrder(request:Request,body:Record<string,unknown>,de
    throw new HttpError(503,'cancellation_payment_unavailable');
   }
  }
- const operation=await deps.rpc<any>('begin_order_cancellation',{p_order_id:body.orderId,p_reason:body.reason.trim(),p_restock:body.restock,p_actor:actor,p_expected_status:body.expectedStatus??before?.status??null});
+ return executeCancellation(body,actor,deps,before,body.confirmRestockReview===true);
+}
+
+async function executeCancellation(body:Record<string,unknown>,actor:string,deps:RefundDependencies,before:OrderRecord|null|undefined,confirmRestockReview:boolean){
+ const config=paymentCredentials(deps.env),stripe=deps.stripe(config.key);
+ const operation=await deps.rpc<any>('begin_order_cancellation',{p_order_id:body.orderId,p_reason:(body.reason as string).trim(),p_restock:body.restock,p_actor:actor,p_expected_status:body.expectedStatus??before?.status??null,p_confirm_restock_review:confirmRestockReview});
  if(operation.restockReviewRequired)throw new HttpError(409,'cancellation_restock_review_required');
  let order=operation.order as OrderRecord;
  if((order as any).cancellationStatus==='cancelled')return {order};
@@ -130,9 +136,8 @@ export async function reconcileRefunds(deps=refundDependencies){
  for(const operation of operations){
   const order=await deps.rpc<OrderRecord>('order_record',{p_id:operation.order_id});
   if(!order||!['requested','review'].includes(order.cancellationStatus??'')||!order.checkoutSessionId)continue;
-  const origin=deps.env('APP_ORIGIN');if(!origin)throw new HttpError(503,'payment_configuration_unavailable');
-  const request=new Request(new URL('/api/admin/order-cancellations',origin),{method:'POST',headers:{origin}});
-  await cancelOrder(request,{orderId:operation.order_id,reason:operation.reason,restock:operation.restock},{...deps,admin:async()=>operation.actor});recovered++;
+  try{await executeCancellation({orderId:operation.order_id,reason:operation.reason,restock:operation.restock},operation.actor,deps,order,false);recovered++;}
+  catch(error){if(error instanceof HttpError&&error.code==='cancellation_restock_review_required')continue;throw error;}
  }
  return {checked:refunds.length,recovered};
 }

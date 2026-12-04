@@ -8,7 +8,9 @@ declare buyer uuid; first_order jsonb; second_order jsonb; legacy_order jsonb;
 begin
   insert into public.customers(google_subject,email,name)
   values ('pay-stock-'||gen_random_uuid(),'pay-stock@example.test','Stock test') returning id into buyer;
-  update public.inventory set on_hand=2,reserved=0 where sku='endplug-plain';
+  update public.inventory set on_hand=2,reserved=0,lifecycle='active',product_lifecycle='published',
+    sales_mode='checkout',price_usd_minor=1500,price_jpy=2500,price_thb_minor=2500,weight_grams=100
+    where sku='endplug-plain';
   expiry:=now()+interval '45 minutes';
   params:=jsonb_build_object('customerEmail','pay-stock@example.test','successUrl','https://example.test/success',
     'cancelUrl','https://example.test/cancel','allowedCountries',jsonb_build_array('TH'),
@@ -28,7 +30,8 @@ begin
   perform public.apply_stripe_event('evt_stock_first','checkout.session.completed',first_id,
     'cs_stock_first','thb',2500,'paid','{}'::jsonb,now());
   if (select on_hand from public.inventory where sku='endplug-plain')<>1
-     or (select status from public.stock_reservations where order_id=first_id)<>'committed' then
+     or (select sum(quantity) from public.stock_reservations where order_id=first_id and status='committed')<>1
+     or (select count(*) from public.stock_reservations where order_id=first_id)<>1 then
     raise exception 'paid order did not allocate exactly one unit';
   end if;
   perform public.apply_stripe_event('evt_stock_first','checkout.session.completed',first_id,
@@ -48,7 +51,8 @@ begin
     'cs_stock_second','thb',2500,'paid','{}'::jsonb,now());
   if (select status from public.orders where id=second_id)<>'review'
      or (select hold from public.shipments where order_id=second_id) is not true
-     or (select on_hand from public.inventory where sku='endplug-plain')<>1 then
+     or (select on_hand from public.inventory where sku='endplug-plain')<>1
+     or exists(select 1 from public.stock_reservations where order_id=second_id and status in ('reserved','committed')) then
     raise exception 'oversold payment was not held for review';
   end if;
   result:=public.begin_order_cancellation(second_id,'Stock unavailable','{"endplug-plain":0}'::jsonb,'test-admin');
