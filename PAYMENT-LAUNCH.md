@@ -48,3 +48,9 @@ The seller-only `GET /api/admin/stripe-account-status` diagnostic uses the deplo
 No checkout pause deployment or production account endpoint request was performed as part of this code change. Deployment alias checks, private Session reconciliation and acceptance of the account diagnostic remain rollout actions.
 
 The dependency update removes the previously flagged `proxy-addr` and `shell-quote` critical findings. The npm lockfile is the source for installs. The override keeps `@vercel/routing-utils` on patched `path-to-regexp` 6.3.0 until its upstream dependency pin is updated. Both the full npm audit and the production-only audit reported zero known vulnerabilities on 19 November 2026.
+
+## Google Apps Script scheduler check
+
+On 6 December 2026, the Apps Script execution history for `DesignMusic website` showed 50 consecutive successful time-driven executions of `processWebsiteJobs`, spaced five minutes apart. The latest displayed run logged zero claimed, sent, failed or deferred outbox jobs. This establishes that the trigger resumed reaching the website after the generic Google server error reported on 3 December. The notification gives no specific cause. No manual production job was run and no trigger code was changed.
+
+For a recurring failure, open **My Executions** in Google Apps Script and compare the failed run's Cloud logs with adjacent runs. The scheduler logs sanitized job counts. A scheduler HTTP error identifies the website response status. A request failure without an HTTP status requires checking Google Apps Script service health and the website request logs for the same time. Keep the normal five-minute trigger in place while investigating recurring failures.
