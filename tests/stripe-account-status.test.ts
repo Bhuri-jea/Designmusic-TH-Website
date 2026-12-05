@@ -1,20 +1,21 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {stripeAccountStatusResponse,expectedStripeAccountId,type StripeAccountStatusDependencies} from '../src/lib/server/stripe-account-status.ts';
+import { HttpError } from '../src/lib/server/http.ts';
 
 const completeAccount:any={id:expectedStripeAccountId,country:'TH',default_currency:'thb',charges_enabled:true,payouts_enabled:true,capabilities:{card_payments:'active'},requirements:{disabled_reason:null,currently_due:[],past_due:[],pending_verification:[]},business_profile:{name:'Do not expose'},external_accounts:{data:[{id:'ba_secret'}]}};
 function fixture(){
  let account:any=structuredClone(completeAccount),adminMode='ok',providerError:Error|null=null;const calls:any[]=[];let envReads=0,providerReads=0;
  const envValues:Record<string,string|undefined>={STRIPE_SECRET_KEY:'sk_live_dummy_secret',STRIPE_WEBHOOK_SECRET:'whsec_dummy_secret',PAYMENT_LIVE_ENABLED:'true',PAYMENT_CHECKOUT_ENABLED:'false',VERCEL_ENV:'production'};
- const deps:StripeAccountStatusDependencies={admin:async()=>{calls.push(['admin']);if(adminMode!=='ok')throw new Error(adminMode);},env:name=>{envReads++;return envValues[name];},readCurrentAccount:async(key)=>{providerReads++;calls.push(['account',key]);if(providerError)throw providerError;return account;}};
+ const deps:StripeAccountStatusDependencies={admin:async()=>{calls.push(['admin']);if(adminMode!=='ok')throw new HttpError(adminMode==='unauthenticated'?401:403,adminMode);},env:name=>{envReads++;return envValues[name];},readCurrentAccount:async(key)=>{providerReads++;calls.push(['account',key]);if(providerError)throw providerError;return account;}};
  return {deps,calls,envValues,get envReads(){return envReads;},get providerReads(){return providerReads;},set account(value:any){account=value;},set adminMode(value:string){adminMode=value;},set providerError(value:Error|null){providerError=value;}};
 }
 const request=(suffix='')=>new Request(`https://shop.example.test/api/admin/stripe-account-status${suffix}`,{headers:{'Stripe-Account':'acct_untrusted','Stripe-Version':'1900-01-01'}});
 const keys=['accountMatches','mode','modeMatches','country','defaultCurrency','chargesEnabled','payoutsEnabled','cardPaymentsActive','requirementsClear'];
 
 test('admin authorization precedes credentials and provider reads',async()=>{
- for(const message of ['unauthenticated','not_admin']){
+ for(const [status,message] of [[401,'unauthenticated'],[403,'forbidden']] as const){
   const f=fixture();f.adminMode=message;const response=await stripeAccountStatusResponse(request(),f.deps);
-  assert.equal(response.status,503);assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.status,status);assert.deepEqual(await response.json(),{error:message});assert.equal(response.headers.get('cache-control'),'private, no-store');
   assert.equal(f.envReads,0);assert.equal(f.providerReads,0);
  }
 });

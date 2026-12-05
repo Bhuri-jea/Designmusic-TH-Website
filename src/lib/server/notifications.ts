@@ -1,4 +1,6 @@
 import { HttpError } from './http.ts';
+import { serviceLabel } from '../../i18n/shipping.ts';
+import { checkoutStartDeadline } from '../quote-payment-window.ts';
 type Env = (name: string) => string | undefined;
 function escape(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -28,10 +30,10 @@ const serviceNames = {
  th: ['บริการพื้นฐาน','บริการมาตรฐาน','ยกเครื่อง','ตรวจประเมิน'],
 };
 const shippingCopy = {
- en: { quoteBuyer: 'Shipping quote approved', quoteSeller: 'Shipping quote requested', shipped: 'Your order has shipped', fee: 'Shipping fee', total: 'Order total', expires: 'Pay or cancel before', link: 'Review and pay or cancel your quote', admin: 'Review shipping quote requests', country: 'Destination country', weight: 'Shipment weight', service: 'Shipping service', tracking: 'Tracking number', contact: 'Customer', collected: 'Your order has been collected for pickup.' },
- ja: { quoteBuyer: '送料のお見積もりが確定しました', quoteSeller: '送料見積もりの依頼', shipped: 'ご注文を発送しました', fee: '送料', total: '合計', expires: '支払期限', link: '見積もりを確認して支払う、またはキャンセル', admin: '送料見積もり依頼を確認', country: '配送先の国', weight: '荷物の重量', service: '配送サービス', tracking: '追跡番号', contact: 'お客様', collected: 'ご注文の商品は店頭で受け取り済みです。' },
- 'zh-CN': { quoteBuyer: '运费报价已确认', quoteSeller: '收到运费报价请求', shipped: '您的订单已发货', fee: '运费', total: '订单总额', expires: '付款或取消截止时间', link: '查看报价并付款或取消', admin: '查看运费报价请求', country: '目的地国家/地区', weight: '包裹重量', service: '配送服务', tracking: '物流单号', contact: '客户', collected: '您的订单已到店自取。' },
- th: { quoteBuyer: 'ยืนยันค่าจัดส่งแล้ว', quoteSeller: 'มีคำขอใบเสนอค่าจัดส่ง', shipped: 'จัดส่งคำสั่งซื้อของคุณแล้ว', fee: 'ค่าจัดส่ง', total: 'ยอดรวม', expires: 'ชำระเงินหรือยกเลิกก่อน', link: 'ตรวจสอบและชำระเงินหรือยกเลิกใบเสนอราคา', admin: 'ตรวจสอบคำขอใบเสนอค่าจัดส่ง', country: 'ประเทศปลายทาง', weight: 'น้ำหนักพัสดุ', service: 'บริการจัดส่ง', tracking: 'หมายเลขติดตาม', contact: 'ลูกค้า', collected: 'รับคำสั่งซื้อของคุณที่ร้านแล้ว' },
+ en: { quoteBuyer: 'Shipping quote approved', quoteSeller: 'Shipping quote requested', shipped: 'Your order has shipped', fee: 'Shipping fee', total: 'Order total', expires: 'Quote expires', startBy: 'Start payment before', legacyService: 'Your approved shipping service is shown in the quote', link: 'Review and pay or cancel your quote', admin: 'Review shipping quote requests', country: 'Destination country', weight: 'Shipment weight', service: 'Shipping service', tracking: 'Tracking number', contact: 'Customer', collected: 'Your order has been collected for pickup.' },
+ ja: { quoteBuyer: '送料のお見積もりが確定しました', quoteSeller: '送料見積もりの依頼', shipped: 'ご注文を発送しました', fee: '送料', total: '合計', expires: '見積もり期限', startBy: '決済開始期限', legacyService: '配送サービスは見積もりページでご確認ください', link: '見積もりを確認して支払う、またはキャンセル', admin: '送料見積もり依頼を確認', country: '配送先の国', weight: '荷物の重量', service: '配送サービス', tracking: '追跡番号', contact: 'お客様', collected: 'ご注文の商品は店頭で受け取り済みです。' },
+ 'zh-CN': { quoteBuyer: '运费报价已确认', quoteSeller: '收到运费报价请求', shipped: '您的订单已发货', fee: '运费', total: '订单总额', expires: '报价有效期至', startBy: '开始付款的截止时间', legacyService: '请在报价页面查看已确认的配送服务', link: '查看报价并付款或取消', admin: '查看运费报价请求', country: '目的地国家/地区', weight: '包裹重量', service: '配送服务', tracking: '物流单号', contact: '客户', collected: '您的订单已到店自取。' },
+ th: { quoteBuyer: 'ยืนยันค่าจัดส่งแล้ว', quoteSeller: 'มีคำขอใบเสนอค่าจัดส่ง', shipped: 'จัดส่งคำสั่งซื้อของคุณแล้ว', fee: 'ค่าจัดส่ง', total: 'ยอดรวม', expires: 'ใบเสนอราคาหมดอายุ', startBy: 'เริ่มชำระเงินภายใน', legacyService: 'ดูบริการจัดส่งที่ยืนยันแล้วในหน้าใบเสนอราคา', link: 'ตรวจสอบและชำระเงินหรือยกเลิกใบเสนอราคา', admin: 'ตรวจสอบคำขอใบเสนอค่าจัดส่ง', country: 'ประเทศปลายทาง', weight: 'น้ำหนักพัสดุ', service: 'บริการจัดส่ง', tracking: 'หมายเลขติดตาม', contact: 'ลูกค้า', collected: 'รับคำสั่งซื้อของคุณที่ร้านแล้ว' },
 };
 function safeOrigin(env: Env) {
  const raw = env('APP_ORIGIN');
@@ -83,13 +85,16 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   if (shippingQuoteBuyer) {
    const expires = new Date(String(payload.expiresAt));
    if (!Number.isFinite(expires.getTime())) throw Error('invalid_notification_payload');
-   const expiry = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(expires);
+   const formatDeadline = (at: Date) => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(at);
+   const expiry = formatDeadline(expires);
+   const startBy = formatDeadline(new Date(checkoutStartDeadline(expires.getTime())));
    const origin = safeOrigin(env);
    const path = locale === 'en' ? '/profile/orders' : `/${locale}/profile/orders`;
    const link = `${origin}${path}#shipping-quotes-title`;
    subject = shipping.quoteBuyer;
    const customer = payload.customer as { name?: unknown } | undefined;
-   content = '<p>' + escape(customer?.name) + '</p><p>' + escape(payload.quoteId) + '</p><p>' + escape(shipping.fee) + ': ' + escape(minorCurrency(payload.shippingAmount, payload.currency, locale)) + '</p><p>' + escape(shipping.total) + ': ' + escape(minorCurrency(payload.amountTotal, payload.currency, locale)) + '</p><p>' + escape(shipping.expires) + ': ' + escape(expiry) + '</p><p><a href="' + escape(link) + '">' + escape(shipping.link) + '</a></p>';
+   const approvedService = typeof payload.shippingService === 'string' ? serviceLabel(locale, payload.shippingService) : shipping.legacyService;
+   content = '<p>' + escape(customer?.name) + '</p><p>' + escape(payload.quoteId) + '</p><p>' + escape(shipping.service) + ': ' + escape(approvedService) + '</p><p>' + escape(shipping.fee) + ': ' + escape(minorCurrency(payload.shippingAmount, payload.currency, locale)) + '</p><p>' + escape(shipping.total) + ': ' + escape(minorCurrency(payload.amountTotal, payload.currency, locale)) + '</p><p>' + escape(shipping.startBy) + ' (Asia/Bangkok): ' + escape(startBy) + '</p><p>' + escape(shipping.expires) + ' (Asia/Bangkok): ' + escape(expiry) + '</p><p><a href="' + escape(link) + '">' + escape(shipping.link) + '</a></p>';
   } else if (shippingQuoteSeller) {
    if (typeof payload.weightGrams !== 'number' || !Number.isSafeInteger(payload.weightGrams) || payload.weightGrams < 0 || typeof payload.country !== 'string' || !/^[A-Z]{2}$/.test(payload.country)) throw Error('invalid_notification_payload');
    const origin = safeOrigin(env);

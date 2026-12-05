@@ -2,7 +2,7 @@ import { quoteCart } from '../src/lib/catalog.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Stripe from 'stripe';
-import { checkout, resumeCheckout, paymentConfig, processWebhook, ownedOrders, ownedOrdersPage, applySessionEvent, type PaymentDependencies } from '../src/lib/server/payments.ts';
+import { checkout, resumeCheckout, paymentConfig, processWebhook, ownedOrders, ownedOrdersPage, applySessionEvent, publicOrder, type PaymentDependencies } from '../src/lib/server/payments.ts';
 import { reconcilePayments } from '../src/lib/server/reconciliation.ts';
 import { HttpError } from '../src/lib/server/http.ts';
 import { SupabaseRequestError } from '../src/lib/server/supabase.ts';
@@ -20,6 +20,17 @@ const body = {
             productId: 'saxophone-end-plug', variant: 'plain', quantity: 2
         }], shippingCountry: 'TH', shippingMethod: 'ems_local'
 };
+test('public order identifies only paid pay-to-secure shortages and preserves refund evidence',()=>{
+ const base:any={id:key,customerId:customer.id,requestKey:key,fingerprint:'x',currency:'thb',locale:'th',amountTotal:2500,items:[{sku:'endplug-plain',productId:'saxophone-end-plug',variant:'plain',options:{},quantity:1,name:'End plug',unitAmount:2500}],status:'review',createdAt:'2026-12-05T00:00:00Z',expiresAt:'2026-12-05T01:00:00Z',checkoutSessionId:'cs_test',checkoutUrl:null,checkoutParameters:{customerEmail:customer.email,successUrl:'https://example.test/success',cancelUrl:'https://example.test/cancel',allowedCountries:['TH'],expiresAt:1796432400,stockPolicy:'pay_to_secure'},paidAt:'2026-12-05T00:30:00Z',cancellationStatus:'requested',refundStatus:'pending',refundedAmount:500};
+ assert.equal(publicOrder(base).paidStockShortage,true);
+ assert.equal(publicOrder({...base,refundStatus:'succeeded',refundedAmount:2500}).paidStockShortage,true);
+ assert.equal(publicOrder({...base,paidAt:null}).paidStockShortage,false);
+ assert.equal(publicOrder({...base,paidAt:'not-a-date'}).paidStockShortage,false);
+ assert.equal(publicOrder({...base,cancellationReason:'arbitrary changed reason'}).paidStockShortage,true);
+ assert.equal(publicOrder({...base,checkoutParameters:{...base.checkoutParameters,stockPolicy:undefined}}).paidStockShortage,false);
+ assert.equal(publicOrder({...base,status:'paid'}).paidStockShortage,false);
+ assert.equal(publicOrder({...base,status:'review',paidAt:null,cancellationReason:'stock unavailable'}).paidStockShortage,false);
+});
 function fixture() {
     let order: OrderRecord | null = null;
     const envValues:Record<string,string|undefined>={...values};

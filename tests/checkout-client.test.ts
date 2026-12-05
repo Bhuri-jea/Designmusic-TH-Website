@@ -1,10 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runCheckout, resumeHostedCheckout } from '../src/lib/checkout-client.ts';
+import { canResumeOwnedOrder, isCheckoutOrderId, runCheckout, resumeHostedCheckout } from '../src/lib/checkout-client.ts';
 import { addCartItem, bindOrder, emptyCart, restoreCart, retireSubmission, submitCart } from '../src/lib/cart-storage.ts';
 import {ui} from '../src/i18n/ui.ts';
 
 const orderId='22222222-2222-4222-8222-222222222222';
+test('Checkout return permits resume only for an owned pending order with an attached session and no financial exception', () => {
+ const pending = { status: 'pending', checkoutSessionId: 'cs_test_open', cancellationStatus: 'none' };
+ assert.equal(isCheckoutOrderId(orderId), true);
+ assert.equal(isCheckoutOrderId('-'.repeat(36)), false);
+ assert.equal(canResumeOwnedOrder(pending), true);
+ for (const change of [{ status: 'expired' }, { status: 'paid' }, { checkoutSessionId: null },
+  { cancellationStatus: 'review' }, { refundStatus: 'pending' }, { refundedAmount: 100 }]) {
+  assert.equal(canResumeOwnedOrder({ ...pending, ...change }), false);
+ }
+ assert.equal(canResumeOwnedOrder(null), false);
+});
 function fixture() {
  let state=addCartItem(emptyCart(),{productId:'saxophone-end-plug',variant:'plain',quantity:1});
  const bound:string[]=[];
@@ -45,7 +56,8 @@ test('checkout pause preserves the cart and request key for a later retry',async
 });
 test('checkout pause notice is localized in all supported storefront languages',()=>{
  const messages=['en','ja','zh-CN','th'].map(locale=>ui[locale as keyof typeof ui]['flow.checkoutPaused']);
- assert.ok(messages.every(message=>typeof message==='string'&&message.trim().length>0));assert.equal(new Set(messages).size,4);
+ const orderMessages=['en','ja','zh-CN','th'].map(locale=>ui[locale as keyof typeof ui]['flow.checkoutPausedOrder']);
+ assert.ok([...messages,...orderMessages].every(message=>typeof message==='string'&&message.trim().length>0));assert.equal(new Set(messages).size,4);assert.equal(new Set(orderMessages).size,4);
 });
 test('malformed checkout response or failed binding never authorizes navigation',async()=>{
  const f=fixture();

@@ -9,7 +9,7 @@
  import AccountNav from './AccountNav.svelte';
  import ShippingQuotes from './ShippingQuotes.svelte';
  import OrderFinancialStatus from './OrderFinancialStatus.svelte';
- type Order = { id: string; status: string; createdAt: string; currency?:string;cancellationStatus?:string;cancellationReason?:string|null;refundStatus?:string|null;refundedAmount?:number;fulfillmentMethod?: string|null; items?: { quantity?: number }[]; shipment?: { service?: string; trackingNumber?: string|null; trackingUrl?: string|null }|null };
+ type Order = { id: string; status: string; createdAt: string; currency?:string;amountTotal?:number;paidStockShortage?:boolean;cancellationStatus?:string;cancellationReason?:string|null;refundStatus?:string|null;refundedAmount?:number;fulfillmentMethod?: string|null; items?: { quantity?: number }[]; shipment?: { service?: string; trackingNumber?: string|null; trackingUrl?: string|null }|null };
  let { lang } = $props<{ lang: Locale }>();
  let orders = $state<Order[] | null>(null), failed = $state(false), page=$state(1),pageSize=$state(5),total=$state(0),totalPages=$state(1),loading=$state(false);
  const t = (key: string) => ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];

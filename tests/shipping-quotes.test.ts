@@ -20,12 +20,18 @@ function fixture(){
 }
 const body={requestKey:id,locale:'en',items:[{productId:'saxophone-end-plug',variant:'plain',quantity:2}],country:'TH'};
 test('buyer quote projection carries linked payment/refund states without seller-only customer fields',()=>{
- const result=publicShippingQuote({id,orderStatus:'paid',linkedOrderCancellationStatus:'cancelled',linkedOrderRefundStatus:'succeeded',linkedOrderRefundedAmount:1500,customerEmail:'private@example.test'});
+ const result=publicShippingQuote({id,orderStatus:'paid',linkedOrderCancellationStatus:'cancelled',linkedOrderRefundStatus:'succeeded',linkedOrderRefundedAmount:1500,customerEmail:'private@example.test',shippingService:'ems_world'});
  assert.equal(result.orderStatus,'paid');
  assert.equal(result.linkedOrderCancellationStatus,'cancelled');
  assert.equal(result.linkedOrderRefundStatus,'succeeded');
  assert.equal(result.linkedOrderRefundedAmount,1500);
  assert.equal('customerEmail' in result,false);
+ assert.equal(result.shippingService,'ems_world');
+});
+
+test('quote projection preserves the service selected for domestic and international destinations',()=>{
+ assert.equal(publicShippingQuote({country:'TH',shippingService:'ems_local'}).shippingService,'ems_local');
+ assert.equal(publicShippingQuote({country:'JP',shippingService:'ems_world'}).shippingService,'ems_world');
 });
 
 test('oversize request snapshots server-priced items and saved address without reserving stock',async()=>{

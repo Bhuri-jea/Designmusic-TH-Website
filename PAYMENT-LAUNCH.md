@@ -19,6 +19,8 @@ The follow-up `202612040001_cancellation_restock_review.sql` has been applied to
 
 Before the follow-up, the production function body matched the November migration. The earlier production migration history was empty even though the corresponding schema was present. Check the current schema and migration history together before applying any missing migration.
 
+Supabase recorded `202612050001_quote_approval_service.sql` as version `20261205032358` (`quote_approval_service`). The deployed approval function now includes the carrier in new quote notification payloads. Execution remains restricted to the service role. Do not replay the migration on that database under the filename's different version.
+
 ## Verification
 
 Use Node 24, `npm ci --legacy-peer-deps`, `npm test`, `npm run astro -- check`, and `npm run build`.
