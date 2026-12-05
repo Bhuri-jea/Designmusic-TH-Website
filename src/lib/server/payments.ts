@@ -6,6 +6,7 @@ import { getEnv } from './env.ts';
 import { HttpError } from './http.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { quoteShipping } from './shipping.ts';
+import { canStartCheckout } from '../quote-payment-window.ts';
 import type { OrderRecord } from './order-state.ts';
 type Country = NonNullable<Stripe.Checkout.SessionCreateParams['shipping_address_collection']>['allowed_countries'][number];
 type Sessions = {
@@ -50,6 +51,10 @@ export function paymentCredentials(env = getEnv) {
     return {
         key, webhookSecret, live
     };
+}
+function requireCheckoutEnabled(live:boolean,env:(name:string)=>string|undefined):void{
+    const setting=env('PAYMENT_CHECKOUT_ENABLED');
+    if(live?setting!=='true':setting!==undefined&&setting!=='true')throw new HttpError(503,'checkout_paused');
 }
 export function paymentConfig(env = getEnv, configuredCountries?: string[]) {
     const credentials = paymentCredentials(env);
@@ -115,9 +120,11 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     orderId: string;
     url: string;
 }> {
-    // Validate credentials/origin before reads; destinations come from the storefront below.
-    let config = paymentConfig(deps.env, ['TH']);
     const customer = await deps.customer(request);
+    const credentials=paymentCredentials(deps.env);
+    requireCheckoutEnabled(credentials.live,deps.env);
+    // Validate origin/destinations only after the authenticated checkout gate.
+    let config = paymentConfig(deps.env, ['TH']);
     if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId'].includes(k)) || !uuid(body.requestKey))
         throw new HttpError(400, 'invalid_checkout');
     let storefront:any=null,inventory:any[]=[];
@@ -166,7 +173,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     const fingerprint = await checkoutFingerprint(JSON.stringify(['pay-to-secure-v1',quote.fingerprint,shipping.country,shipping.method,shipping.amount,shipping.weightGrams,...(deliverySnapshot?[deliverySnapshot]:[])]), config.key);
     const expiresAt=approved?Math.min(Math.floor(deps.now()/1000)+3600,Math.floor(Date.parse(approved.expiresAt)/1000)):Math.floor(deps.now()/1000)+3600;
     // A new quote must not be linked to an order that cannot open a provider session.
-    if(approved&&!approved.orderId&&expiresAt-Math.floor(deps.now()/1000)<=1860)
+    if(approved&&!approved.orderId&&!canStartCheckout(expiresAt*1000,deps.now()))
         throw new HttpError(409,'shipping_quote_not_ready');
     const order = await deps.rpc<OrderRecord>('reserve_order', {
         p_customer_id: customer.id,
@@ -209,7 +216,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     }
     if(order.status!=='pending')throw new HttpError(409,'checkout_not_active');
     await requireAvailableStock(order,deps);
-    if (order.checkoutParameters.expiresAt - Math.floor(deps.now() / 1000) <= 1860)
+    if (!canStartCheckout(order.checkoutParameters.expiresAt*1000,deps.now()))
         throw new HttpError(409, 'checkout_requires_review');
     const frozen = order.checkoutParameters;
     const params = {
@@ -276,6 +283,7 @@ export async function resumeCheckout(request: Request, body: Record<string, unkn
     if (!order.checkoutSessionId || !order.checkoutUrl)
         throw new HttpError(409, 'checkout_requires_review');
     const config = paymentCredentials(deps.env);
+    requireCheckoutEnabled(config.live,deps.env);
     const session = await deps.stripe(config.key).retrieve(order.checkoutSessionId, { timeout: 8000, maxNetworkRetries: 0 });
     sessionMatches(session, order, config.live);
     const databaseExpiry = Date.parse(order.expiresAt);
@@ -380,6 +388,8 @@ export function publicOrder(order: OrderRecord, paymentSummary: {method:string;b
         cancellationReason:order.cancellationReason??null,
         refundedAmount:order.refundedAmount??0,
         refundStatus:order.refundStatus??null,
+        paidStockShortage:order.status==='review'&&order.checkoutParameters.stockPolicy==='pay_to_secure'
+            &&typeof order.paidAt==='string'&&Number.isFinite(Date.parse(order.paidAt)),
         createdAt: order.createdAt,
         expiresAt: order.expiresAt,
         checkoutSessionId: order.checkoutSessionId,

@@ -21,6 +21,8 @@ export const ui = {
     "flow.login": "Sign in",
     "flow.loginHelp": "Sign in to manage your profile, bookings and orders.",
     "flow.unavailable": "This service is unavailable. Please try again later.",
+    "flow.checkoutPaused": "Checkout is temporarily paused. Your cart is saved; please try again later.",
+    "flow.checkoutPausedOrder": "Checkout is temporarily paused. Your order is saved; please try again later.",
     "flow.retry": "Try again",
     "flow.signInRequired": "Please sign in to continue.",
     "flow.loading": "Loading…",
@@ -184,6 +186,9 @@ export const ui = {
     'order.track': 'Track shipment',
     'order.shippingService': 'Shipping service',
     'cart.checkout': 'Checkout',
+    'cartStockRisk': 'Cart items, shipping quotes and an open checkout do not reserve stock. Availability is checked again when payment is verified. If payment is received but stock cannot be allocated, we will hold shipment and contact you about a refund.',
+    'paidShortageTitle': 'Payment received — stock unavailable',
+    'paidShortageBody': 'We received your payment but could not allocate the ordered stock. Shipment is on hold. The shop will review the order and contact you about a refund. Please do not pay again.',
     'cart.processing': 'Processing...',
     // product / purchase labels
     'product.selectToneHole': 'Select Tone Hole Size',
@@ -292,6 +297,8 @@ export const ui = {
     "flow.login": "ログイン",
     "flow.loginHelp": "プロフィール・予約・注文を管理できます。",
     "flow.unavailable": "現在ご利用いただけません。後ほどお試しください。",
+    "flow.checkoutPaused": "現在チェックアウトを一時停止しています。カートは保存されています。しばらくしてからもう一度お試しください。",
+    "flow.checkoutPausedOrder": "決済を一時停止しています。注文は保存されています。しばらくしてからお試しください。",
     "flow.retry": "再試行",
     "flow.signInRequired": "続行するにはログインしてください。",
     "flow.loading": "読み込み中…",
@@ -465,6 +472,9 @@ export const ui = {
   'order.track': '配送状況を確認',
   'order.shippingService': '配送サービス',
   'cart.checkout': '購入手続きへ',
+  'cartStockRisk': 'カートへの追加、送料見積もり、決済画面の表示だけでは在庫は確保されません。支払い確認時に在庫を再確認します。入金を確認しても在庫を割り当てられない場合は、発送を保留し、返金についてご連絡します。',
+  'paidShortageTitle': 'お支払い確認済み — 在庫を確保できませんでした',
+  'paidShortageBody': 'お支払いを確認しましたが、注文商品の在庫を割り当てられませんでした。発送を保留しています。店舗が注文を確認し、返金についてご連絡します。再度お支払いいただく必要はありません。',
   'cart.processing': '処理中...',
 
   // product / purchase labels
@@ -565,6 +575,8 @@ export const ui = {
     "flow.login": "登录",
     "flow.loginHelp": "登录以管理个人资料、预约和订单。",
     "flow.unavailable": "服务暂不可用，请稍后重试。",
+    "flow.checkoutPaused": "结账暂时暂停。购物车已保存，请稍后再试。",
+    "flow.checkoutPausedOrder": "暂时无法结账。订单已保存，请稍后再试。",
     "flow.retry": "重试",
     "flow.signInRequired": "请先登录。",
     "flow.loading": "加载中…",
@@ -739,6 +751,9 @@ export const ui = {
     'order.track': '查询物流',
     'order.shippingService': '配送服务',
     'cart.checkout': '结算',
+    'cartStockRisk': '购物车、运费报价及已打开的结账页面均不预留库存。付款核实后会再次检查库存。如果已收到付款但无法分配库存，我们会暂停发货并联系您处理退款。',
+    'paidShortageTitle': '已收到付款 — 库存不足',
+    'paidShortageBody': '我们已收到您的付款，但无法分配所购商品的库存。订单已暂停发货。商店将核查订单并联系您处理退款，请勿再次付款。',
     'cart.processing': '处理中...',
 
       // product / purchase labels
@@ -842,6 +857,8 @@ export const ui = {
     "flow.login": "เข้าสู่ระบบ",
     "flow.loginHelp": "เข้าสู่ระบบเพื่อจัดการข้อมูล การจอง และคำสั่งซื้อ",
     "flow.unavailable": "บริการยังไม่พร้อมใช้งาน โปรดลองใหม่ภายหลัง",
+    "flow.checkoutPaused": "ขณะนี้ปิดการชำระเงินชั่วคราว ระบบบันทึกตะกร้าสินค้าแล้ว โปรดลองอีกครั้งภายหลัง",
+    "flow.checkoutPausedOrder": "ขณะนี้ปิดการชำระเงินชั่วคราว คำสั่งซื้อยังบันทึกอยู่ โปรดลองอีกครั้งภายหลัง",
     "flow.retry": "ลองใหม่",
     "flow.signInRequired": "โปรดเข้าสู่ระบบเพื่อดำเนินการต่อ",
     "flow.loading": "กำลังโหลด…",
@@ -1016,6 +1033,9 @@ export const ui = {
     'order.track': 'ติดตามพัสดุ',
     'order.shippingService': 'บริการจัดส่ง',
     'cart.checkout': 'ชำระเงิน',
+    'cartStockRisk': 'สินค้าในตะกร้า ใบเสนอค่าจัดส่ง และหน้าชำระเงินที่เปิดไว้ไม่ได้จองสินค้า ระบบจะตรวจสอบสต๊อกอีกครั้งเมื่อยืนยันการชำระเงิน หากได้รับเงินแต่จัดสรรสินค้าไม่ได้ ร้านจะระงับการจัดส่งและติดต่อเรื่องการคืนเงิน',
+    'paidShortageTitle': 'ได้รับชำระเงินแล้ว — สินค้าไม่เพียงพอ',
+    'paidShortageBody': 'ร้านได้รับชำระเงินแล้ว แต่ไม่สามารถจัดสรรสินค้าที่สั่งได้ จึงระงับการจัดส่งไว้ ร้านจะตรวจสอบคำสั่งซื้อและติดต่อเรื่องการคืนเงิน โปรดอย่าชำระเงินซ้ำ',
     'cart.processing': 'กำลังดำเนินการ...',
 
     // product / purchase labels

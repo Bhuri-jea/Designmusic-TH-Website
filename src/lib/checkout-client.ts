@@ -8,6 +8,21 @@ export class CheckoutError extends Error {
  constructor(code: string) { super(code); this.code = code; }
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function isCheckoutOrderId(value: unknown): value is string {
+ return typeof value === 'string' && uuid.test(value);
+}
+
+export function canResumeOwnedOrder(order: {
+ status: string;
+ checkoutSessionId?: string | null;
+ cancellationStatus?: string | null;
+ refundStatus?: string | null;
+ refundedAmount?: number;
+} | null): boolean {
+ return order?.status === 'pending' && Boolean(order.checkoutSessionId)
+  && (order.cancellationStatus == null || order.cancellationStatus === 'none')
+  && !order.refundStatus && !(order.refundedAmount && order.refundedAmount > 0);
+}
 function hostedUrl(value: unknown): value is string {
  if (typeof value !== 'string') return false;
  try {

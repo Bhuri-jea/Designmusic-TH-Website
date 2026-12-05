@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { safeCallback } from '../src/utils/navigation.ts';
+import { safeCallback, switchLocale } from '../src/utils/navigation.ts';
+
+test('Checkout close return preserves only a valid order reference through sign-in and language changes', () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  assert.equal(safeCallback('/th/cancel?order_id=' + id + '&paid=true', 'ja'), '/ja/cancel?order_id=' + id);
+  assert.equal(switchLocale('/ja/cart-cancelled?order_id=' + id, 'en'), '/cart-cancelled?order_id=' + id);
+  assert.equal(safeCallback('/cancel?order_id=not-an-order', 'th'), '/th/cancel');
+});
 test('sign-in returns to the booking flow in the active locale', () => {
   assert.equal(safeCallback('/booking', 'en'), '/booking');
   assert.equal(safeCallback('/ja/booking', 'th'), '/th/booking');

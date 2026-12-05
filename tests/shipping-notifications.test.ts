@@ -5,7 +5,7 @@ import { notification } from '../src/lib/server/notifications.ts';
 const id = '22222222-2222-4222-8222-222222222222';
 const config: Record<string, string> = { EMAIL_FROM: 'sender@example.test', SELLER_EMAIL: 'seller@example.test', APP_ORIGIN: 'https://shop.example.test' };
 const env = (name: string) => config[name];
-const buyer = { quoteId: id, customer: { name: 'A Customer', email: 'buyer@example.test' }, currency: 'thb', amountTotal: 12500, shippingAmount: 2500, expiresAt: '2026-10-22T00:00:00Z' };
+const buyer = { quoteId: id, customer: { name: 'A Customer', email: 'buyer@example.test' }, currency: 'thb', amountTotal: 12500, shippingAmount: 2500, shippingService: 'ems_local', expiresAt: '2026-10-22T00:00:00Z' };
 const locales = ['en', 'ja', 'zh-CN', 'th'];
 
 test('paid stock review notices do not promise dispatch and direct the seller to refund review',()=>{
@@ -53,7 +53,16 @@ test('shipping quote approval is localized and links customers to the quote cont
   assert.match(mail.html, /25\.00|25,00/);
   assert.match(mail.html, /125\.00|125,00/);
   assert.match(mail.html, /2026|2569/);
+  assert.match(mail.html, /Thailand Post EMS|ไปรษณีย์ไทย EMS/);
+  assert.match(mail.html, /Asia\/Bangkok/);
  }
+});
+
+test('legacy quote approval emails direct customers to the quote for its shipping service', () => {
+ const mail = notification('shipping_quote_buyer', { ...buyer, shippingService: undefined, locale:'en' }, env);
+ assert.match(mail.html, /approved shipping service is shown in the quote/);
+ assert.match(mail.html, /Start payment before/);
+ assert.match(mail.html, /Quote expires/);
 });
 
 test('seller request and shipped notices use the seller inbox and trusted links', () => {

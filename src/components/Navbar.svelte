@@ -108,7 +108,7 @@
         code==='attempt_limit'?t('flow.attemptLimit'):
         code==='stock_unavailable'||code==='database_conflict'||code==='invalid_cart'?stockMessage():
         code==='checkout_requires_review'||code==='checkout_not_active'||code==='checkout_conflict'?t('flow.review'):
-        code==='payment_configuration_unavailable'?t('flow.unavailable'):code==='shipping_rate_unconfigured'||code==='shipping_fx_unconfigured'||code==='product_weight_unconfigured'?t('flow.unavailable'):t('flow.failed');
+        code==='checkout_paused'?t('flow.checkoutPaused'):code==='payment_configuration_unavailable'?t('flow.unavailable'):code==='shipping_rate_unconfigured'||code==='shipping_fx_unconfigured'||code==='product_weight_unconfigured'?t('flow.unavailable'):t('flow.failed');
     } finally {
       isCheckingOut = false;
     }
@@ -341,6 +341,7 @@
           <span class="font-light tracking-widest uppercase text-neutral-400">{t('cart.total')}</span>
           <span class="font-serif text-white">{formatPrice(shippingQuote?.total??cart.total,lang as Locale)}</span>
         </div>
+        <p class="mb-4 text-sm text-amber-100/90" role="note">{t('cartStockRisk')}</p>
         {#if shippingStatus!=='shipping_contact_required'}<button class="btn btn-primary w-full disabled:opacity-50 tracking-widest uppercase text-sm font-medium py-4" onclick={handleCheckout} disabled={isCheckingOut || !cart.storageAvailable || !shippingQuote || !!shippingStatus || (international&&(!savedAddressMatches||addressDirty))}>
           {#if isCheckingOut}
             {t('cart.processing')}
