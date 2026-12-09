@@ -67,6 +67,123 @@
   );
   const serviceName = (row: Entry) =>
     localizedRepairName(row.names, lang) ?? t(`booking.${row.service}`);
+  const serviceOrder = ["basic", "standard", "overhaul"];
+  const serviceRank = (value: string) => {
+    const index = serviceOrder.indexOf(value);
+    return index === -1 ? serviceOrder.length : index;
+  };
+  const rowKey = (row: Entry) => `${row.instrument}/${row.service}`;
+  let filter = $state<"all" | "hidden" | Instrument>("all"),
+    toggling = $state(""),
+    listStatus = $state(""),
+    listStatusKind = $state<"success" | "error">("success");
+  let overview = $derived(
+    entries
+      .filter((row) =>
+        filter === "all"
+          ? true
+          : filter === "hidden"
+            ? row.visible === false
+            : row.instrument === filter,
+      )
+      .sort(
+        (a, b) =>
+          instruments.indexOf(a.instrument) -
+            instruments.indexOf(b.instrument) ||
+          serviceRank(a.service) - serviceRank(b.service) ||
+          serviceName(a).localeCompare(serviceName(b), lang),
+      ),
+  );
+  let hiddenCount = $derived(
+    entries.filter((row) => row.visible === false).length,
+  );
+  const rowPrice = (row: Entry) =>
+    row.referencePriceThb === null
+      ? say("Quote after inspection", "แจ้งราคาหลังตรวจ")
+      : `${row.referencePriceThb.toLocaleString(lang)} THB`;
+  const isSelected = (row: Entry) =>
+    row.instrument === instrument && row.service === service;
+  function editRow(row: Entry) {
+    if (!isSelected(row)) {
+      if (!canLeave()) return;
+      instrument = row.instrument;
+      service = row.service;
+      status = "";
+      conflict = false;
+      selectEntry();
+      history.replaceState(
+        null,
+        "",
+        "?" + new URLSearchParams({ instrument, service }),
+      );
+    }
+    document
+      .getElementById("repair-guide-form")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  async function refreshEntries() {
+    const response = await fetch("/api/admin/repair-guide", {
+      cache: "no-store",
+    });
+    const data = await response.json();
+    if (response.ok && Array.isArray(data.entries)) entries = data.entries;
+  }
+  async function toggleVisible(row: Entry) {
+    if (busy || toggling) return;
+    const label = `${t(`booking.${row.instrument}`)} · ${serviceName(row)}`;
+    if (isSelected(row) && dirty) {
+      listStatus = say(
+        `Save or discard your edits to ${label} first.`,
+        `โปรดบันทึกหรือยกเลิกการแก้ไข ${label} ก่อน`,
+      );
+      listStatusKind = "error";
+      return;
+    }
+    toggling = rowKey(row);
+    listStatus = "";
+    const visible = row.visible === false;
+    try {
+      const response = await fetch("/api/admin/repair-guide", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...row, visible }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        await refreshEntries();
+        listStatus = say(
+          `${label} was changed elsewhere. The list now shows the latest version; try again.`,
+          `${label} ถูกแก้ไขจากที่อื่น รายการแสดงข้อมูลล่าสุดแล้ว โปรดลองอีกครั้ง`,
+        );
+        listStatusKind = "error";
+        return;
+      }
+      if (!response.ok || !data.entry) throw Error(data.error || "save_failed");
+      const entry = data.entry as Entry;
+      entries = entries.map((item) =>
+        rowKey(item) === rowKey(entry) ? entry : item,
+      );
+      if (isSelected(entry)) snapshot(entry);
+      listStatus = visible
+        ? say(
+            `${label} is now visible to customers and in booking.`,
+            `${label} แสดงในหน้าลูกค้าและหน้าจองแล้ว`,
+          )
+        : say(
+            `${label} is now hidden from customers and booking.`,
+            `${label} ถูกซ่อนจากหน้าลูกค้าและหน้าจองแล้ว`,
+          );
+      listStatusKind = "success";
+    } catch {
+      listStatus = say(
+        `Could not change ${label}. Try again.`,
+        `เปลี่ยนสถานะ ${label} ไม่สำเร็จ โปรดลองอีกครั้ง`,
+      );
+      listStatusKind = "error";
+    } finally {
+      toggling = "";
+    }
+  }
   let priceText = $derived(
     !current
       ? "—"
@@ -271,7 +388,126 @@
           : say("View on Repair Services", "ดูในหน้าบริการซ่อม")}
       </a>{/if}
   </header>
-  <div class="repair-guide-card">
+  <div class="repair-guide-card repair-guide-overview">
+    <div class="repair-guide-overview-head">
+      <div>
+        <h2>{say("All repair services", "รายการซ่อมทั้งหมด")}</h2>
+        <p>
+          {loaded
+            ? say(
+                `${entries.length} services · ${hiddenCount} hidden from customers`,
+                `${entries.length} รายการ · ซ่อนจากลูกค้า ${hiddenCount} รายการ`,
+              )
+            : say("Loading…", "กำลังโหลด…")}
+        </p>
+      </div>
+      <label class="repair-guide-filter" for="repair-guide-filter">
+        {say("Show", "แสดง")}<select
+          id="repair-guide-filter"
+          bind:value={filter}
+          disabled={!loaded}
+        >
+          <option value="all">{say("All instruments", "ทุกเครื่องดนตรี")}</option>
+          <option value="hidden">{say("Hidden only", "เฉพาะที่ซ่อน")}</option>
+          {#each instruments as id}<option value={id}>
+              {t(`booking.${id}`)}
+            </option>{/each}
+        </select>
+      </label>
+    </div>
+    {#if loaded}
+      <div class="repair-guide-table-wrap">
+        <table class="repair-guide-table">
+          <thead>
+            <tr>
+              <th scope="col">{say("Instrument", "เครื่องดนตรี")}</th>
+              <th scope="col">{say("Service", "บริการ")}</th>
+              <th scope="col" class="repair-guide-num">
+                {say("Reference price", "ราคาอ้างอิง")}
+              </th>
+              <th scope="col">{say("Customers", "ลูกค้า")}</th>
+              <th scope="col"><span class="sr-only">{say("Edit", "แก้ไข")}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each overview as row (rowKey(row))}
+              {@const visible = row.visible !== false}
+              {@const label = `${t(`booking.${row.instrument}`)} · ${serviceName(row)}`}
+              <tr
+                class:is-selected={isSelected(row)}
+                class:is-hidden={!visible}
+                aria-current={isSelected(row) ? "true" : undefined}
+              >
+                <td data-label={say("Instrument", "เครื่องดนตรี")}>
+                  {t(`booking.${row.instrument}`)}
+                </td>
+                <td data-label={say("Service", "บริการ")}>
+                  <strong>{serviceName(row)}</strong>
+                </td>
+                <td
+                  class="repair-guide-num"
+                  data-label={say("Reference price", "ราคาอ้างอิง")}
+                >
+                  {rowPrice(row)}
+                </td>
+                <td data-label={say("Customers", "ลูกค้า")}>
+                  <button
+                    type="button"
+                    role="switch"
+                    class="repair-guide-switch"
+                    aria-checked={visible}
+                    aria-label={say(`Show ${label} to customers`, `แสดง ${label} แก่ลูกค้า`)}
+                    disabled={busy || Boolean(toggling)}
+                    onclick={() => toggleVisible(row)}
+                  >
+                    <span class="repair-guide-track" aria-hidden="true"
+                      ><span class="repair-guide-thumb"></span></span
+                    >
+                    <span class="repair-guide-switch-text">
+                      {toggling === rowKey(row)
+                        ? say("Saving…", "กำลังบันทึก…")
+                        : visible
+                          ? say("Visible", "แสดงอยู่")
+                          : say("Hidden", "ซ่อนอยู่")}
+                    </span>
+                  </button>
+                </td>
+                <td class="repair-guide-row-actions">
+                  <button
+                    type="button"
+                    class="repair-guide-secondary"
+                    aria-label={say(`Edit ${label}`, `แก้ไข ${label}`)}
+                    onclick={() => editRow(row)}
+                  >
+                    {say("Edit", "แก้ไข")}
+                  </button>
+                </td>
+              </tr>
+            {:else}
+              <tr>
+                <td colspan="5" class="repair-guide-empty">
+                  {say("No services match this filter.", "ไม่มีรายการที่ตรงกับตัวกรองนี้")}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+    <p
+      class="repair-guide-list-status"
+      class:repair-guide-error={listStatusKind === "error"}
+      class:repair-guide-success={listStatusKind === "success"}
+      role="status"
+      aria-live="polite"
+    >
+      {listStatus}
+    </p>
+  </div>
+  <div class="repair-guide-card" id="repair-guide-form">
+    <h2 class="repair-guide-form-title">
+      {say("Edit service", "แก้ไขรายการซ่อม")}
+    </h2>
     <div class="repair-guide-pickers">
       <label for="repair-guide-instrument">
         {say("Instrument", "เครื่องดนตรี")}<select
@@ -705,6 +941,183 @@
     background: #fff;
     color: var(--admin-text, #1d1d1f);
   }
+  .repair-guide-overview {
+    margin-bottom: 1.5rem;
+  }
+  #repair-guide-form {
+    scroll-margin-top: 1.5rem;
+  }
+  .repair-guide-form-title,
+  .repair-guide-overview-head h2 {
+    font-size: 1.25rem;
+    margin: 0 0 1rem;
+  }
+  .repair-guide-overview-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .repair-guide-overview-head h2 {
+    margin-bottom: 0.25rem;
+  }
+  .repair-guide-overview-head p {
+    margin: 0;
+    color: var(--admin-muted, #616169);
+    font-size: 0.875rem;
+  }
+  .repair-guide-editor .repair-guide-filter {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .repair-guide-filter select {
+    width: auto;
+    min-width: 13rem;
+    padding-block: 0.55rem;
+  }
+  .repair-guide-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--admin-border, #dedee3);
+    border-radius: 0.75rem;
+  }
+  .repair-guide-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.925rem;
+  }
+  .repair-guide-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--admin-muted, #616169);
+    background: var(--admin-bg, #f5f5f7);
+    padding: 0.65rem 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .repair-guide-table td {
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--admin-border, #dedee3);
+    vertical-align: middle;
+  }
+  .repair-guide-table td strong {
+    font-weight: 600;
+  }
+  .repair-guide-table .repair-guide-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .repair-guide-table tbody tr:hover {
+    background: #f9f9fb;
+  }
+  .repair-guide-table tr.is-selected {
+    background: #eef5ff;
+    box-shadow: inset 3px 0 0 var(--admin-accent, #0066cc);
+  }
+  .repair-guide-table tr.is-hidden td:not(:nth-child(4)):not(:last-child) {
+    color: var(--admin-muted, #8a8a92);
+  }
+  .repair-guide-row-actions {
+    text-align: right;
+    width: 1%;
+  }
+  .repair-guide-row-actions .repair-guide-secondary {
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+  .repair-guide-empty {
+    text-align: center;
+    color: var(--admin-muted, #616169);
+    padding: 1.5rem;
+  }
+  .repair-guide-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 40px;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .repair-guide-switch:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+  .repair-guide-track {
+    position: relative;
+    width: 42px;
+    height: 26px;
+    border-radius: 999px;
+    background: #d1d1d6;
+    transition: background 0.2s;
+    flex: none;
+  }
+  .repair-guide-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px #0000004d;
+    transition: transform 0.2s;
+  }
+  .repair-guide-switch[aria-checked="true"] .repair-guide-track {
+    background: #34c759;
+  }
+  .repair-guide-switch[aria-checked="true"] .repair-guide-thumb {
+    transform: translateX(16px);
+  }
+  .repair-guide-switch-text {
+    font-size: 0.875rem;
+    min-width: 4.5rem;
+  }
+  .repair-guide-list-status {
+    margin: 0.75rem 0 0;
+    min-height: 1.4rem;
+    font-size: 0.875rem;
+    color: var(--admin-muted, #616169);
+  }
+  .repair-guide-list-status.repair-guide-error {
+    color: var(--admin-danger, #a32727);
+  }
+  .repair-guide-list-status.repair-guide-success {
+    color: #18794e;
+  }
+  @media (min-width: 641px) and (max-width: 1100px) {
+    .repair-guide-table th,
+    .repair-guide-table td {
+      padding-inline: 0.6rem;
+    }
+    .repair-guide-table td:nth-child(-n + 2) {
+      white-space: nowrap;
+    }
+    .repair-guide-switch-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .repair-guide-track,
+    .repair-guide-thumb {
+      transition: none;
+    }
+  }
   @media (max-width: 640px) {
     .repair-guide-pickers,
     .repair-guide-locales,
@@ -723,6 +1136,60 @@
       width: 100%;
     }
     .repair-guide-actions button {
+      width: 100%;
+    }
+    .repair-guide-overview-head {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .repair-guide-editor .repair-guide-filter {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .repair-guide-filter select {
+      width: 100%;
+      min-width: 0;
+    }
+    .repair-guide-table-wrap {
+      border: 0;
+      overflow: visible;
+    }
+    .repair-guide-table thead {
+      display: none;
+    }
+    .repair-guide-table,
+    .repair-guide-table tbody,
+    .repair-guide-table tr,
+    .repair-guide-table td {
+      display: block;
+      width: 100%;
+    }
+    .repair-guide-table tr {
+      border: 1px solid var(--admin-border, #dedee3);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.9rem;
+      margin-bottom: 0.75rem;
+    }
+    .repair-guide-table td {
+      border: 0;
+      padding: 0.3rem 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .repair-guide-table td[data-label]::before {
+      content: attr(data-label);
+      font-size: 0.8rem;
+      color: var(--admin-muted, #616169);
+    }
+    .repair-guide-table .repair-guide-num {
+      text-align: right;
+    }
+    .repair-guide-row-actions {
+      width: 100%;
+    }
+    .repair-guide-row-actions .repair-guide-secondary {
       width: 100%;
     }
   }
