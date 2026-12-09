@@ -2,6 +2,9 @@
 import '../../styles/repair-editorial.css';
 import Layout from '../../layouts/Layout.astro';
 import BookingForm from '../../components/ui/BookingForm.svelte';
+import { getPublicRepairGuide } from '../../lib/server/public-repair-guide';
+Astro.response.headers.set('Cache-Control', 'no-store');
+const repairGuide = await getPublicRepairGuide('th');
 ---
 
 <Layout title="ทำการจองเวลา" surface="booking">
@@ -22,7 +25,7 @@ import BookingForm from '../../components/ui/BookingForm.svelte';
       กลับไปยังบริการ
     </a>
     <div class="booking-live-form">
-      <BookingForm lang="th" client:load />
+      <BookingForm lang="th" guide={repairGuide} client:load />
     </div>
     </div>
   </div>

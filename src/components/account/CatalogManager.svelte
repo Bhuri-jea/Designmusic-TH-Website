@@ -94,8 +94,7 @@
  onMount(()=>{const beforeUnload=(event:BeforeUnloadEvent)=>{if(dirty){event.preventDefault();event.returnValue='';}};addEventListener('beforeunload',beforeUnload);Promise.all([loadList(),loadCollections()]).catch(error=>message=friendlyError((error as Error).message));return()=>removeEventListener('beforeunload',beforeUnload);});
 </script>
 
-<section class="catalog-editor mx-auto max-w-[1800px] space-y-6 px-4 py-10 md:px-6">
- <a class="btn" href={lang==='th'?'/th/admin':'/admin'}>← {say('Seller tools','เครื่องมือผู้ขาย')}</a>
+<section class="catalog-editor space-y-6">
  <h1 class="font-serif text-4xl">{say('Product catalog','แค็ตตาล็อกสินค้า')}</h1>
  <CatalogProductOrder {lang} onSaved={refreshList}/>
  <div class="catalog-layout">

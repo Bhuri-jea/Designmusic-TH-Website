@@ -99,10 +99,9 @@
   }
 </script>
 
-<div class="mx-auto max-w-6xl space-y-8 px-4 py-24 md:px-6">
-  <div class="flex flex-wrap items-center justify-between gap-4"><h1 class="font-serif text-4xl">{t('sellerTools')}</h1><button class="btn" disabled={busy} onclick={load}>{t('reload')}</button></div>
+<div class="admin-overview space-y-8">
+  <div class="flex flex-wrap items-center justify-between gap-4"><div><p class="admin-eyebrow">{lang === 'th' ? 'DESIGN MUSIC · จัดการร้านค้า' : 'DESIGN MUSIC · STUDIO ADMIN'}</p><h1 class="font-serif text-4xl">{lang === 'th' ? 'ภาพรวมร้านค้า' : 'Your store, at a glance'}</h1><p class="admin-intro">{lang === 'th' ? 'ติดตามคำสั่งซื้อ นัดหมาย และงานที่ต้องดูแล' : 'Orders, appointments and the details that need your attention.'}</p></div><button class="btn" disabled={busy} onclick={load}>{t('reload')}</button></div>
   <p role="status" aria-live="polite">{status}</p>
-  <nav class="flex flex-wrap gap-3" aria-label={t('sellerTools')}><a class="btn" href={lang === 'th' ? '/th/admin/products' : '/admin/products'}>{t('products')}</a><a class="btn" href={lang === 'th' ? '/th/admin/shipping' : '/admin/shipping'}>{t('shippingSettings')}</a></nav>
   <AdminMonthlyDashboard {lang} refreshVersion={financialRefresh}/>
   <AdminBookingCalendar {lang}/><AdminShippingQuotes {lang}/>
   <AdminCancellationQueue {lang} refreshVersion={financialRefresh} onSaved={cancellationSaved}/>

@@ -5,13 +5,14 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
- let {lang='en'}=$props<{lang?:Locale}>();
+ import { REPAIR_INSTRUMENTS, REPAIR_SERVICES } from '../../lib/repair-guide';
+ import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
+ let {lang='en', guide}=$props<{lang?:Locale; guide:PublicRepairEntry[]}>();
  const t=(key:string)=>ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];
  let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
  let slots=$state<{startAt:string,endAt:string}[]>([]),calendarSlots=$state<{startAt:string;endAt:string;status:'available'|'booked'|'contact_directly'|'unavailable'}[]>([]),availabilitySource=$state('database'),heading=$state<HTMLHeadingElement>(),month=$state({year:0,month:0}),windowFrom=$state(''),windowTo=$state('');
  let lastFingerprint='',requestKey='';
- const instruments=['soprano','alto','tenor','baritone','bassoon','other'];
- const services=['basic','standard','overhaul','assessment'];
+ const services=[...REPAIR_SERVICES,'assessment'];
  const dateKey=bookingDayKey;
  const dateLabel=(value:string)=>new Intl.DateTimeFormat(lang,{timeZone:'Asia/Bangkok',weekday:'short',month:'short',day:'numeric'}).format(new Date(value));
  const timeLabel=(value:string)=>new Intl.DateTimeFormat(lang,{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
@@ -23,7 +24,7 @@
  let selectedDaySlots=$derived(calendarByDate.get(selectedDate)??[]);
  function changeMonth(delta:number){const d=new Date(Date.UTC(month.year,month.month+delta,1,12));month={year:d.getUTCFullYear(),month:d.getUTCMonth()};selectedDate='';slot='';}
  function dayStatus(key:string|null){if(!key)return 'unavailable';const day=calendarByDate.get(key)??[];return day.some(s=>s.status==='available')?'available':day.some(s=>s.status==='contact_directly')?'contact_directly':day.some(s=>s.status==='booked')?'booked':'unavailable';}
- let estimate=$derived((service==='basic'?1000:service==='standard'?3500:service==='overhaul'?5000:0)*(instrument==='tenor'?1.2:instrument==='baritone'?1.5:1));
+ let selectedRepair = $derived(guide.find(entry => entry.instrument === instrument && entry.service === service));
  async function availability(){loading=true;availabilityFailed=false;try{const res=await fetch('/api/booking-availability',{cache:'no-store'});const data=await res.json();if(!res.ok || data.timeZone!=='Asia/Bangkok' || !Array.isArray(data.slots) || !Array.isArray(data.calendarSlots) || typeof data.from!=='string'||typeof data.to!=='string'||!['database','google-calendar'].includes(data.source))throw Error();slots=data.slots;calendarSlots=data.calendarSlots;windowFrom=data.from;windowTo=data.to;availabilitySource=data.source;if(slot && !slots.some(s=>s.startAt===slot))slot='';if(!month.year)month={year:Number(data.from.slice(0,4)),month:Number(data.from.slice(5,7))-1};if(selectedDate<data.from||selectedDate>data.to)selectedDate=data.from;if(!selectedDate)selectedDate=data.from;}catch{slots=[];calendarSlots=[];slot='';availabilityFailed=true;}finally{loading=false;}}
  onMount(() => {
   try {
@@ -49,9 +50,15 @@
  <div class="p-6 md:p-10 space-y-6">
  <h2 bind:this={heading} tabindex="-1" class="font-serif text-2xl">{t(step===1?'booking.service':step===2?'booking.time':step===3?'booking.details':'booking.confirmed')}</h2>
  {#if step===1}
- <fieldset><legend class="sr-only">{t('booking.select')}</legend><div class="grid grid-cols-2 sm:grid-cols-3 gap-3">{#each instruments as id}<button class="p-4 border rounded-xl" class:bg-white={instrument===id} class:text-black={instrument===id} aria-pressed={instrument===id} onclick={()=>{instrument=id;service='';}}>{t('booking.'+id)}</button>{/each}</div></fieldset>
+ <fieldset><legend class="sr-only">{t('booking.select')}</legend><div class="grid grid-cols-2 sm:grid-cols-3 gap-3">{#each REPAIR_INSTRUMENTS as id}<button class="p-4 border rounded-xl" class:bg-white={instrument===id} class:text-black={instrument===id} aria-pressed={instrument===id} onclick={()=>{instrument=id;service='';}}>{t('booking.'+id)}</button>{/each}</div></fieldset>
  <fieldset><legend class="mb-3 text-neutral-400">{t('booking.service')}</legend><div class="grid sm:grid-cols-2 gap-3">{#each services.filter(s=>!(instrument==='bassoon' && s==='basic')) as id}<button class="p-4 border rounded-xl text-left" class:bg-white={service===id} class:text-black={service===id} aria-pressed={service===id} onclick={()=>service=id}>{t(id==='assessment'?'booking.assessmentLabel':'booking.'+id)}</button>{/each}</div></fieldset>
- {#if instrument && service}<p>{t('booking.estimated')}: {estimate?'~ '+estimate.toLocaleString(lang)+' THB':t('booking.assessment')}</p><p class="text-sm text-neutral-400">{t('booking.estimateHelp')}</p>{/if}
+ {#if instrument && service}
+ <div class="space-y-2" aria-live="polite">
+  <p>{t('booking.estimated')}: {selectedRepair?.referencePriceThb != null ? '~ ' + selectedRepair.referencePriceThb.toLocaleString(lang) + ' THB' : t('booking.assessment')}</p>
+  {#if selectedRepair?.details}<p class="whitespace-pre-line break-words">{selectedRepair.details}</p>{/if}
+  <p class="text-sm text-neutral-400">{t('booking.estimateHelp')}</p>
+ </div>
+ {/if}
  {:else if step===2}
  <p class="text-neutral-400">{t(availabilitySource==='google-calendar'?'booking.calendarLinked':'booking.calendarFallback')} · Asia/Bangkok · UTC+7</p>
  {#if loading}<p role="status">{t('flow.loading')}</p>{:else if availabilityFailed}<p role="alert">{t('booking.calendarSourceError')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else if !calendarSlots.length}<p>{t('booking.none')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else}

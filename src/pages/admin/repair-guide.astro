@@ -1,0 +1,12 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import RepairGuideEditor from '../../components/account/RepairGuideEditor.svelte';
+import { requireAdmin } from '../../lib/server/admin';
+import { HttpError } from '../../lib/server/http';
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+let allowed = false, authStatus = 0, message = 'Seller tools are unavailable.';
+try { await requireAdmin(Astro.request); allowed = true; }
+catch (error) { if (error instanceof HttpError) { authStatus = error.status; Astro.response.status = error.status; message = error.status === 401 ? 'Sign in with an approved Google account to access seller tools.' : error.status === 403 ? 'This account does not have seller access.' : 'Seller tools are unavailable. Please try again later.'; } }
+---
+<AdminLayout title="Repair guide · Seller preparation" active="repair-guide">{allowed ? <RepairGuideEditor client:load lang="en"/> : <div class="mx-auto max-w-3xl"><h1 class="text-3xl font-semibold">Seller preparation</h1><p class="mt-4">{message}</p>{authStatus===401&&<a class="mt-6 inline-block underline" href="/login?returnTo=%2Fadmin%2Frepair-guide">Sign in</a>}</div>}</AdminLayout>
