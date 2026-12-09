@@ -12,6 +12,7 @@
     getRepairSelection,
     repairServiceHref,
   } from "../../lib/repair-guide";
+  import { parseRepairDetails } from "../../lib/repair-details";
 
   type Instrument = (typeof REPAIR_INSTRUMENTS)[number];
   type Service = Entry["service"];
@@ -661,6 +662,11 @@
               "Write customer friendly copy only. Leave a language blank to use the existing locale fallback.",
               "เขียนข้อความสำหรับลูกค้าเท่านั้น เว้นภาษาว่างเพื่อใช้ข้อความสำรองของภาษานั้น",
             )}
+            <br />
+            {say(
+              "Start a line with - to show it as a ✓ item, like the built-in service cards.",
+              "ขึ้นต้นบรรทัดด้วย - เพื่อแสดงเป็นรายการ ✓ แบบเดียวกับการ์ดบริการเดิม",
+            )}
           </p>
         </div>
         <span>{say("Optional · 4 languages", "ไม่บังคับ · 4 ภาษา")}</span>
@@ -671,8 +677,8 @@
               rows="4"
               maxlength={REPAIR_MAX_DETAIL_LENGTH}
               placeholder={say(
-                "What is included in this service?",
-                "บริการนี้ครอบคลุมอะไรบ้าง",
+                "- Pad adjustment\n- Cork replacement",
+                "- ปรับตั้งนวม\n- เปลี่ยนไม้ก๊อก",
               )}
               value={draft.details[locale] ?? ""}
               disabled={busy}
@@ -683,6 +689,28 @@
               }}></textarea><small>
               {(draft.details[locale] ?? "").length}/{REPAIR_MAX_DETAIL_LENGTH}
             </small>
+            {#if parseRepairDetails(draft.details[locale]).some((block) => block.kind === "list")}
+              <div
+                class="repair-guide-preview"
+                aria-label={say("Customer preview", "ตัวอย่างที่ลูกค้าเห็น")}
+              >
+                <span>{say("Customer preview", "ตัวอย่างที่ลูกค้าเห็น")}</span>
+                {#each parseRepairDetails(draft.details[locale]) as block}
+                  {#if block.kind === "list"}
+                    <ul>
+                      {#each block.items as item}
+                        <li>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                          {item}
+                        </li>
+                      {/each}
+                    </ul>
+                  {:else}
+                    <p>{block.text}</p>
+                  {/if}
+                {/each}
+              </div>
+            {/if}
           </label>{/each}
       </div>
     {/if}
@@ -887,6 +915,43 @@
     text-align: right;
     color: var(--admin-muted, #616169);
     font-weight: 400;
+  }
+  .repair-guide-preview {
+    margin-top: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.65rem;
+    background: var(--admin-bg, #f5f5f7);
+    font-weight: 400;
+    font-size: 0.875rem;
+  }
+  .repair-guide-preview > span {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--admin-muted, #616169);
+    margin-bottom: 0.4rem;
+  }
+  .repair-guide-preview ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .repair-guide-preview li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+  .repair-guide-preview svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--admin-muted, #8a8a92);
+  }
+  .repair-guide-preview p {
+    margin: 0.4rem 0;
+    white-space: pre-line;
   }
   .repair-guide-actions {
     display: flex;

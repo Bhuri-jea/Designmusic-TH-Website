@@ -5,6 +5,7 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
+ import { parseRepairDetails } from '../../lib/repair-details';
  import { REPAIR_INSTRUMENTS, getRepairSelection } from '../../lib/repair-guide';
  import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
  let {lang='en', guide}=$props<{lang?:Locale; guide:PublicRepairEntry[]}>();
@@ -69,7 +70,7 @@
  {#if instrument && service}
  <div class="space-y-2" aria-live="polite">
   <p>{t('booking.estimated')}: {selectedRepair?.referencePriceThb != null ? '~ ' + selectedRepair.referencePriceThb.toLocaleString(lang) + ' THB' : t('booking.assessment')}</p>
-  {#if selectedRepair?.details}<p class="whitespace-pre-line break-words">{selectedRepair.details}</p>{/if}
+  {#if selectedRepair?.details}<div class="space-y-2 break-words">{#each parseRepairDetails(selectedRepair.details) as block}{#if block.kind === 'list'}<ul class="space-y-2">{#each block.items as item}<li class="flex items-start gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-5 w-5 shrink-0 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg><span class="min-w-0">{item}</span></li>{/each}</ul>{:else}<p class="whitespace-pre-line">{block.text}</p>{/if}{/each}</div>{/if}
   <p class="text-sm text-neutral-400">{t('booking.estimateHelp')}</p>
  </div>
  {/if}
