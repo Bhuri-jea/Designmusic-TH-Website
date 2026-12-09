@@ -839,3 +839,15 @@
     transition: none !important;
   }
 }
+@media (max-width: 360px) {
+  .admin-topbar {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .admin-topbar-actions {
+    gap: 10px;
+  }
+  .admin-shop-link span {
+    margin-left: 4px;
+  }
+}

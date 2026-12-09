@@ -34,7 +34,7 @@
 .repair-content .card ul{font-size:15px;line-height:1.7;font-weight:400;}
 .repair-content .card li{align-items:flex-start;}
 .repair-content .card li svg{flex-shrink:0;margin-top:3px;color:#66745c;}
-.repair-content .card .btn{min-height:50px;background:var(--repair-ink);border:1px solid var(--repair-ink);color:var(--repair-chalk);font-size:12px;letter-spacing:.06em;}
+.repair-content .card .btn{min-height:3.5rem;padding:.85rem 1rem;background:var(--repair-ink);border:1px solid var(--repair-ink);color:var(--repair-chalk);font-size:1.125rem;font-weight:600;line-height:1.35;letter-spacing:normal;text-transform:none;}
 .repair-content .card .btn:hover{background:#424d3a;}
 .repair-content .card .btn:focus-visible{outline:3px solid #485b37;outline-offset:4px;}
 .booking-editorial{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:calc(100svh - 88px);}
