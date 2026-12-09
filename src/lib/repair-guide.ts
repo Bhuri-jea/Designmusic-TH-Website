@@ -25,3 +25,31 @@ export function defaultRepairGuide(): RepairGuideEntry[] {
       .map(service => ({ instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0 }));
   });
 }
+export const SAXOPHONE_REPAIR_INSTRUMENTS = ['soprano', 'alto', 'tenor', 'baritone'] as const;
+
+export type RepairSelection = Pick<RepairGuideEntry, 'instrument' | 'service'>;
+
+export function getRepairSelection(params: URLSearchParams): RepairSelection {
+  const instrument = REPAIR_INSTRUMENTS.find(value => value === params.get('instrument')) ?? 'alto';
+  const requestedService = REPAIR_SERVICES.find(value => value === params.get('service')) ?? 'basic';
+  const service = instrument === 'bassoon' && requestedService === 'basic' ? 'standard' : requestedService;
+  return { instrument, service };
+}
+
+export function repairBookingHref(lang: Locale, { instrument, service }: RepairSelection): string {
+  const prefix = lang === 'en' ? '' : '/' + lang;
+  return prefix + '/booking?' + new URLSearchParams({ instrument, service });
+}
+
+export function repairServiceHref(lang: Locale, selection: RepairSelection): string {
+  const prefix = lang === 'en' ? '' : '/' + lang;
+  const { instrument, service } = selection;
+  if (instrument === 'other') return repairBookingHref(lang, selection);
+  if (instrument === 'bassoon') return prefix + '/repair-services#bassoon-' + service;
+  return prefix + '/repair-services?instrument=' + instrument + '#saxophone-' + service;
+}
+
+export function repairGuideEditHref(lang: Locale, { instrument, service }: RepairSelection): string {
+  const prefix = lang === 'th' ? '/th' : '';
+  return prefix + '/admin/repair-guide?' + new URLSearchParams({ instrument, service });
+}

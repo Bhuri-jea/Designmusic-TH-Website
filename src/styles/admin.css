@@ -450,17 +450,41 @@
 .admin-body .admin-workspace .catalog-editor .catalog-layout {
   grid-template-columns: 270px minmax(0, 1fr);
 }
-.admin-body
-  .admin-workspace
-  .catalog-editor
-  .catalog-layout
-  > aside:not(.live-preview) {
-  grid-column: auto;
-  position: static;
-  max-height: none;
+.catalog-editor .catalog-product-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
-.admin-body .admin-workspace .catalog-editor .catalog-layout > aside .filters {
-  grid-template-columns: 1fr;
+.catalog-editor .catalog-product-filters > * {
+  width: 100%;
+  min-width: 0;
+}
+.catalog-editor .catalog-product-filters > input {
+  grid-column: 1 / -1;
+}
+.catalog-editor .catalog-product-list {
+  max-height: min(45dvh, 26rem);
+  overflow-y: auto;
+}
+.catalog-editor .catalog-layout > .live-preview {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .admin-body .admin-workspace .catalog-editor .catalog-layout > aside {
+    position: sticky;
+    top: 20px;
+  }
+}
+@media (min-width: 1700px) {
+  .admin-body .admin-workspace .catalog-editor .catalog-layout:has(> .live-preview) {
+    grid-template-columns: 270px minmax(0, 1fr) minmax(270px, 23%);
+  }
+  .catalog-editor .catalog-layout > .live-preview {
+    display: block;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+  }
 }
 .admin-body .admin-workspace .catalog-editor .product-row {
   display: grid;
@@ -518,26 +542,16 @@
   .admin-body .admin-workspace .catalog-editor .catalog-layout {
     grid-template-columns: 1fr;
   }
-  .admin-body
-    .admin-workspace
-    .catalog-editor
-    .catalog-layout
-    > aside
-    .filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .admin-body .admin-workspace .catalog-editor .translation-tabs {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 480px) {
-  .admin-body
-    .admin-workspace
-    .catalog-editor
-    .catalog-layout
-    > aside
-    .filters {
-    grid-template-columns: 1fr;
+@media (min-width: 600px) and (max-width: 1199px) {
+  .catalog-editor .catalog-product-filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+  .catalog-editor .catalog-product-filters > input {
+    grid-column: auto;
   }
 }
 .admin-body .admin-workspace :is(input, select, textarea) {

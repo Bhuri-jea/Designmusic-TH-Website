@@ -5,7 +5,7 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
- import { REPAIR_INSTRUMENTS, REPAIR_SERVICES } from '../../lib/repair-guide';
+ import { REPAIR_INSTRUMENTS, REPAIR_SERVICES, getRepairSelection } from '../../lib/repair-guide';
  import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
  let {lang='en', guide}=$props<{lang?:Locale; guide:PublicRepairEntry[]}>();
  const t=(key:string)=>ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];
@@ -28,7 +28,11 @@
  async function availability(){loading=true;availabilityFailed=false;try{const res=await fetch('/api/booking-availability',{cache:'no-store'});const data=await res.json();if(!res.ok || data.timeZone!=='Asia/Bangkok' || !Array.isArray(data.slots) || !Array.isArray(data.calendarSlots) || typeof data.from!=='string'||typeof data.to!=='string'||!['database','google-calendar'].includes(data.source))throw Error();slots=data.slots;calendarSlots=data.calendarSlots;windowFrom=data.from;windowTo=data.to;availabilitySource=data.source;if(slot && !slots.some(s=>s.startAt===slot))slot='';if(!month.year)month={year:Number(data.from.slice(0,4)),month:Number(data.from.slice(5,7))-1};if(selectedDate<data.from||selectedDate>data.to)selectedDate=data.from;if(!selectedDate)selectedDate=data.from;}catch{slots=[];calendarSlots=[];slot='';availabilityFailed=true;}finally{loading=false;}}
  onMount(() => {
   try {
-   const requestedDate = new URL(window.location.href).searchParams.get('date');
+   const params = new URLSearchParams(window.location.search);
+   if (REPAIR_INSTRUMENTS.some(id => id === params.get('instrument'))) {
+    ({instrument, service} = getRepairSelection(params));
+   }
+   const requestedDate = params.get('date');
    if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) selectedDate=requestedDate;
    const requestedSlot = new URL(window.location.href).searchParams.get('slot');
    if (requestedSlot && /^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(requestedSlot)) slot=requestedSlot;

@@ -4,7 +4,12 @@ import Layout from '../../layouts/Layout.astro';
 import RepairAvailability from '../../components/ui/RepairAvailability.svelte';
 import { getPublicRepairGuide } from '../../lib/server/public-repair-guide';
 import RepairReference from '../../components/ui/RepairReference.astro';
-Astro.response.headers.set('Cache-Control', 'no-store');
+import SaxophoneReferencePicker from '../../components/ui/SaxophoneReferencePicker.astro';
+import { SAXOPHONE_REPAIR_INSTRUMENTS, repairBookingHref, repairGuideEditHref } from '../../lib/repair-guide';
+import { requireAdmin } from '../../lib/server/admin';
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const saxophone = SAXOPHONE_REPAIR_INSTRUMENTS.find(instrument => instrument === Astro.url.searchParams.get('instrument')) ?? 'alto';
+const canEdit = await requireAdmin(Astro.request).then(() => true, () => false);
 const repairGuide = await getPublicRepairGuide('th');
 ---
 
@@ -40,12 +45,12 @@ const repairGuide = await getPublicRepairGuide('th');
 
     <div class="repair-workshop"><img src="/images/repair1.jpg" alt="ช่างกำลังซ่อมเครื่องดนตรีที่โต๊ะทำงาน" class="repair-workshop-image" loading="lazy" /></div>
     <!-- Saxophone Section -->
-    <div class="mb-32">
+    <div class="mb-32" id="saxophone">
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">แซกโซโฟน</h2>
         <p class="text-lg font-light text-neutral-400">เราใช้เชลแลคที่มีคุณภาพและนวมพิซโซนี่ของแท้</p>
         <p class="text-lg font-light text-neutral-400">โซปราโน อัลโต้ เทเนอร์ บาริโทน ยินดีรับซ่อมทั้งหมด</p>
-        <p class="text-sm text-neutral-500 mt-4 italic">（ราคาอ้างอิงเหล่านี้ใช้สำหรับแซกโซโฟนอัลโต้）</p>
+        <SaxophoneReferencePicker lang="th" selected={saxophone} />
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -53,14 +58,14 @@ const repairGuide = await getPublicRepairGuide('th');
         <div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">พื้นฐาน</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" entry={repairGuide.find(entry => entry.instrument === 'alto' && entry.service === 'basic')}>
+            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับแต่งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> รองก๊อกใหม่และเปลี่ยนสักหลาด</li>
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/th/booking" class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
+              <a href={repairBookingHref('th', { instrument: saxophone, service: 'basic' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
             </div>
           </div>
         </div>
@@ -70,7 +75,7 @@ const repairGuide = await getPublicRepairGuide('th');
           <div class="card-body relative">
             <div class="self-end bg-black text-white px-3 py-1 rounded-full text-xs font-medium tracking-widest uppercase border border-white/20">ยอดนิยม</div>
             <h3 class="card-title text-2xl text-black">มาตรฐาน</h3>
-            <RepairReference lang="th" class="font-medium text-3xl my-4" entry={repairGuide.find(entry => entry.instrument === 'alto' && entry.service === 'standard')}>
+            <RepairReference lang="th" class="font-medium text-3xl my-4" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
@@ -80,7 +85,7 @@ const repairGuide = await getPublicRepairGuide('th');
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/th/booking" class="btn bg-black text-white hover:bg-neutral-800 w-full tracking-widest uppercase">ทำการจอง</a>
+              <a href={repairBookingHref('th', { instrument: saxophone, service: 'standard' })} class="btn bg-black text-white hover:bg-neutral-800 w-full tracking-widest uppercase">ทำการจอง</a>
             </div>
           </div>
         </div>
@@ -89,7 +94,7 @@ const repairGuide = await getPublicRepairGuide('th');
         <div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" entry={repairGuide.find(entry => entry.instrument === 'alto' && entry.service === 'overhaul')}>
+            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
@@ -101,7 +106,7 @@ const repairGuide = await getPublicRepairGuide('th');
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/th/booking" class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
+              <a href={repairBookingHref('th', { instrument: saxophone, service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
             </div>
           </div>
         </div>
@@ -120,7 +125,7 @@ const repairGuide = await getPublicRepairGuide('th');
         <div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">มาตรฐาน</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
+            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
@@ -130,7 +135,7 @@ const repairGuide = await getPublicRepairGuide('th');
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/th/booking" class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
+              <a href={repairBookingHref('th', { instrument: 'bassoon', service: 'standard' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
             </div>
           </div>
         </div>
@@ -139,7 +144,7 @@ const repairGuide = await getPublicRepairGuide('th');
         <div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
+            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
@@ -151,7 +156,7 @@ const repairGuide = await getPublicRepairGuide('th');
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/th/booking" class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
+              <a href={repairBookingHref('th', { instrument: 'bassoon', service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
             </div>
           </div>
         </div>
