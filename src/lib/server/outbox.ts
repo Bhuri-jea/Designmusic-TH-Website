@@ -84,7 +84,7 @@ export async function sendGoogleReport(payload: Record<string, unknown>, env: En
  const ack = await sendGoogleRequest({
   bookingId: payload.bookingId, startAt: payload.startAt, endAt: payload.endAt,
   timeZone: 'Asia/Bangkok', customer: payload.customer, instrument: payload.instrument,
-  service: payload.service, notes: payload.notes, status: payload.status ?? 'confirmed',
+  service: (payload.customer as {repairServiceName?: string} | undefined)?.repairServiceName ?? payload.service, notes: payload.notes, status: payload.status ?? 'confirmed',
   version: payload.version ?? 1,
  }, env, transport, timeoutMs, 4096);
  if (!ack || typeof ack !== 'object' || Array.isArray(ack) || Object.keys(ack).sort().join(',') !== 'bookingId,ok' || (ack as { ok?: unknown }).ok !== true || (ack as { bookingId?: unknown }).bookingId !== payload.bookingId) throw Error('transport_acknowledgment');

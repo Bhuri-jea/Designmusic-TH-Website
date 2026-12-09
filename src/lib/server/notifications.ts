@@ -131,11 +131,11 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   : booking ? seller ? c.sellerBooking : c.booking : seller ? c.sellerOrder : c.order;
  let content: string;
  if (booking) {
-  const customer = payload.customer as { name?: string; email?: string; contactName?:string; contactInformation?:string; accountEmail?:string } | undefined;
+  const customer = payload.customer as { name?: string; email?: string; contactName?:string; contactInformation?:string; accountEmail?:string; repairServiceName?:string } | undefined;
   const at = new Date(String(payload.startAt));
   if (!Number.isFinite(at.getTime())) throw Error('invalid_notification_payload');
   const instrument = instrumentNames[locale][['soprano','alto','tenor','baritone','bassoon','other'].indexOf(String(payload.instrument))] ?? payload.instrument;
-  const service = serviceNames[locale][['basic','standard','overhaul','assessment'].indexOf(String(payload.service))] ?? payload.service;
+  const service = customer?.repairServiceName ?? serviceNames[locale][['basic','standard','overhaul','assessment'].indexOf(String(payload.service))] ?? payload.service;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(at);
   content = '<p>' + escape(payload.bookingId) + '</p><p>' + escape(c.time) + ': ' + escape(date) + '</p><p>' + escape(c.instrument) + ': ' + escape(instrument) + '</p><p>' + escape(c.service) + ': ' + escape(service) + '</p><p>' + escape(c.notes) + ': ' + escape(payload.notes) + '</p>';
   if (event === 'rescheduled') {

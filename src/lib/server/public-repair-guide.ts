@@ -1,10 +1,11 @@
 import type { Locale } from '../catalog.ts';
-import { defaultRepairGuide, type RepairGuideEntry } from '../repair-guide.ts';
+import { defaultRepairGuide, localizedRepairName, type RepairGuideEntry } from '../repair-guide.ts';
 import { loadRepairGuide } from './repair-guide.ts';
 import { SupabaseRequestError } from './supabase.ts';
 
 export type PublicRepairEntry = Pick<RepairGuideEntry, 'instrument' | 'service' | 'referencePriceThb'> & {
   details: string | undefined;
+  name?: string;
 };
 
 export async function getPublicRepairGuide(
@@ -22,10 +23,11 @@ export async function getPublicRepairGuide(
     entries = defaultRepairGuide();
   }
 
-  return entries.map(({ instrument, service, referencePriceThb, details }) => ({
+  return entries.filter(entry => entry.visible !== false).map(({ instrument, service, referencePriceThb, details, names }) => ({
     instrument,
     service,
     referencePriceThb,
     details: details[lang],
+    ...(names && localizedRepairName(names, lang) ? { name: localizedRepairName(names, lang) } : {}),
   }));
 }

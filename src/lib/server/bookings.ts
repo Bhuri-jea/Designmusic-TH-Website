@@ -5,8 +5,8 @@ import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { HttpError } from './http.ts';
 import { filterGoogleCalendarAvailability } from './outbox.ts';
 import type { Locale } from '../catalog.ts';
-export type BookingRecord = { id: string; customerId: string; requestKey: string; fingerprint: string; startAt: string; endAt: string; instrument: string; service: string; notes: string; locale: Locale; status: string; createdAt: string; cancelledBy?: string | null; cancellationReason?: string | null };
-type BookingRow = { id: string; customer_id: string; start_at: string; end_at: string; instrument: string; service: string; notes: string; locale: Locale; status: string; created_at: string; cancelled_by?: string | null; cancellation_reason?: string | null };
+export type BookingRecord = { id: string; customerId: string; requestKey: string; fingerprint: string; startAt: string; endAt: string; instrument: string; service: string; serviceName?: string | null; notes: string; locale: Locale; status: string; createdAt: string; cancelledBy?: string | null; cancellationReason?: string | null };
+type BookingRow = { id: string; customer_id: string; start_at: string; end_at: string; instrument: string; service: string; customer_snapshot?: { repairServiceName?: string }; notes: string; locale: Locale; status: string; created_at: string; cancelled_by?: string | null; cancellation_reason?: string | null };
 export type BookingDependencies = {
   now: () => number;
   customer: (request: Request) => Promise<Customer>;
@@ -19,7 +19,7 @@ export type BookingDependencies = {
 export const bookingDependencies: BookingDependencies = { now: Date.now, customer: requireCustomer, rpc, select, weeklyHours: () => rpc<WeeklyBookingHours>('booking_weekly_hours', {}), dailyHours:()=>rpc<DailyBookingHours>('booking_date_hours',{}), calendarAvailability: filterGoogleCalendarAvailability };
 function publicBooking(record: BookingRecord) {
   const { id, startAt, endAt, instrument, service, notes, locale, status, createdAt, cancelledBy, cancellationReason } = record;
-  return { id, startAt, endAt, timeZone: BOOKING_TIME_ZONE, instrument, service, notes, locale, status, createdAt, cancelledBy: cancelledBy ?? null, cancellationReason: cancellationReason ?? null };
+  return { id, startAt, endAt, timeZone: BOOKING_TIME_ZONE, instrument, service, ...(record.serviceName ? {serviceName:record.serviceName} : {}), notes, locale, status, createdAt, cancelledBy: cancelledBy ?? null, cancellationReason: cancellationReason ?? null };
 }
 export async function createBooking(request: Request, body: Record<string, unknown>, deps = bookingDependencies) {
   const customer = await deps.customer(request);
@@ -37,6 +37,7 @@ export async function createBooking(request: Request, body: Record<string, unkno
   try {
     record = await deps.rpc<BookingRecord>('create_booking', { p_customer_id: customer.id, p_request_key: validated.requestKey, p_fingerprint: validated.fingerprint, p_start_at: validated.startAt, p_end_at: validated.endAt, p_instrument: validated.instrument, p_service: validated.service, p_contact_name: validated.contactName, p_contact_information: validated.contactInformation, p_notes: validated.notes, p_locale: validated.locale });
   } catch (error) {
+    if (error instanceof SupabaseRequestError && error.databaseCode === 'RPS01') throw new HttpError(409, 'repair_service_unavailable');
     if (error instanceof SupabaseRequestError && error.status === 409) throw new HttpError(409, 'booking_conflict');
     if (error instanceof SupabaseRequestError && error.databaseCode === '22023') throw new HttpError(400, 'invalid_booking');
     throw error;
@@ -51,10 +52,10 @@ export async function ownedBookings(request: Request, id?: string, deps = bookin
   if (id && !rows.length) throw new HttpError(404, 'booking_not_found');
   return rows.map(row => {
     if (row.customer_id !== customer.id) throw new HttpError(404, 'booking_not_found');
-    return publicBooking({ id: row.id, customerId: row.customer_id, requestKey: '', fingerprint: '', startAt: row.start_at, endAt: row.end_at, instrument: row.instrument, service: row.service, notes: row.notes, locale: row.locale, status: row.status, createdAt: row.created_at, cancelledBy: row.cancelled_by, cancellationReason: row.cancellation_reason });
+    return publicBooking({ id: row.id, customerId: row.customer_id, requestKey: '', fingerprint: '', startAt: row.start_at, endAt: row.end_at, instrument: row.instrument, service: row.service, serviceName: row.customer_snapshot?.repairServiceName, notes: row.notes, locale: row.locale, status: row.status, createdAt: row.created_at, cancelledBy: row.cancelled_by, cancellationReason: row.cancellation_reason });
   });
 }
-type AdminBookingDetail = { id:string; startAt:string; endAt:string; status:string; instrument:string; service:string; notes:string; contactName:string; contactInformation:string };
+type AdminBookingDetail = { id:string; startAt:string; endAt:string; status:string; instrument:string; service:string; serviceName?:string; notes:string; contactName:string; contactInformation:string };
 export async function bookingAvailability(deps = bookingDependencies, options: { googleFailure?: 'throw' | 'unavailable'; includePast?: boolean; includeAdminDetails?: boolean } = {}) {
   const weeklyHours = deps.weeklyHours ? await deps.weeklyHours() : DEFAULT_WEEKLY_BOOKING_HOURS;
   const dailyHours=deps.dailyHours?await deps.dailyHours():{};
@@ -97,7 +98,7 @@ export async function bookingAvailability(deps = bookingDependencies, options: {
   };
   if (options.includeAdminDetails) result.bookings = taken.map((row):AdminBookingDetail => ({
     id: row.id ?? '', startAt: row.start_at, endAt: row.end_at, status: row.status ?? 'confirmed',
-    instrument: row.instrument ?? '', service: row.service ?? '', notes: row.notes ?? '',
+    instrument: row.instrument ?? '', service: row.service ?? '', ...(typeof row.customer_snapshot?.repairServiceName === 'string' ? {serviceName:row.customer_snapshot.repairServiceName} : {}), notes: row.notes ?? '',
     contactName: typeof row.customer_snapshot?.contactName === 'string' && row.customer_snapshot.contactName.trim() ? row.customer_snapshot.contactName : 'Contact information not provided',
     contactInformation: typeof row.customer_snapshot?.contactInformation === 'string' && row.customer_snapshot.contactInformation.trim() ? row.customer_snapshot.contactInformation : 'Contact information not provided',
   }));

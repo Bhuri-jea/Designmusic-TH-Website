@@ -73,3 +73,18 @@ test('repair guide accepts multilingual details and explicit quote-only, rejects
   assert.deepEqual(await (await handlers.patch(patch(changed))).json(), { entry: { ...changed, version: 2 } });
   assert.deepEqual(handlers.saved, [entry, changed]);
 });
+
+test('custom repair entries keep a stable service identity and editable visibility', async () => {
+  const standard = { ...entry, version: 1, visible: false };
+  const custom: RepairGuideEntry = {
+    ...entry, service: 'custom-9a7c4b2e-1b65-4755-a64c-23592fd3fcd1', names: { th: 'เปลี่ยนนวม' },
+    visible: true, referencePriceThb: 900,
+  };
+  const seller = fixture();
+  assert.equal((await seller.patch(patch(custom))).status, 200);
+  assert.equal((await seller.patch(patch({ ...custom, version: 1, names: {} }))).status, 400);
+  const entries = await loadRepairGuide(async () => [standard, { ...custom, version: 1 }]);
+  assert.equal(entries.length, 18);
+  assert.equal(entries.find(e => e.instrument === 'tenor' && e.service === 'standard')?.visible, false);
+  assert.deepEqual(entries.find(e => e.service === custom.service)?.names, custom.names);
+});

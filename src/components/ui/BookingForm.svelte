@@ -5,14 +5,17 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
- import { REPAIR_INSTRUMENTS, REPAIR_SERVICES, getRepairSelection } from '../../lib/repair-guide';
+ import { REPAIR_INSTRUMENTS, getRepairSelection } from '../../lib/repair-guide';
  import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
  let {lang='en', guide}=$props<{lang?:Locale; guide:PublicRepairEntry[]}>();
  const t=(key:string)=>ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];
  let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
  let slots=$state<{startAt:string,endAt:string}[]>([]),calendarSlots=$state<{startAt:string;endAt:string;status:'available'|'booked'|'contact_directly'|'unavailable'}[]>([]),availabilitySource=$state('database'),heading=$state<HTMLHeadingElement>(),month=$state({year:0,month:0}),windowFrom=$state(''),windowTo=$state('');
  let lastFingerprint='',requestKey='';
- const services=[...REPAIR_SERVICES,'assessment'];
+ const unavailableCopy = {en:'This repair service is no longer available. Choose another service.',th:'บริการซ่อมนี้ไม่เปิดให้จองแล้ว โปรดเลือกบริการอื่น',ja:'この修理サービスは現在予約できません。別のサービスを選択してください。','zh-CN':'此维修服务已停止预约，请选择其他服务。'};
+ let blockedServices=$state<string[]>([]);
+ let services=$derived(guide.filter(entry=>entry.instrument===instrument&&!blockedServices.includes(entry.instrument+':'+entry.service)));
+ const canBookService=(selectedInstrument:string,selectedService:string)=> selectedService==='assessment' || guide.some(row=>row.instrument===selectedInstrument&&row.service===selectedService&&!blockedServices.includes(selectedInstrument+':'+selectedService));
  const dateKey=bookingDayKey;
  const dateLabel=(value:string)=>new Intl.DateTimeFormat(lang,{timeZone:'Asia/Bangkok',weekday:'short',month:'short',day:'numeric'}).format(new Date(value));
  const timeLabel=(value:string)=>new Intl.DateTimeFormat(lang,{timeZone:'Asia/Bangkok',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
@@ -30,7 +33,10 @@
   try {
    const params = new URLSearchParams(window.location.search);
    if (REPAIR_INSTRUMENTS.some(id => id === params.get('instrument'))) {
-    ({instrument, service} = getRepairSelection(params));
+    const initial = getRepairSelection(params);
+    instrument = initial.instrument;
+    if (canBookService(instrument, initial.service)) service = initial.service;
+    else status = unavailableCopy[lang];
    }
    const requestedDate = params.get('date');
    if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) selectedDate=requestedDate;
@@ -38,7 +44,11 @@
    if (requestedSlot && /^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(requestedSlot)) slot=requestedSlot;
    const draft = readBookingDraft(sessionStorage.getItem(BOOKING_DRAFT_KEY));
    sessionStorage.removeItem(BOOKING_DRAFT_KEY);
-   if (draft) { instrument=draft.instrument;service=draft.service;slot=draft.slot;contactName=draft.contactName;contactInformation=draft.contactInformation;notes=draft.notes;selectedDate=dateKey(slot);step=2; }
+   if (draft) {
+    instrument=draft.instrument;contactName=draft.contactName;contactInformation=draft.contactInformation;notes=draft.notes;
+    if (canBookService(instrument,draft.service)) {service=draft.service;slot=draft.slot;selectedDate=dateKey(slot);step=2;}
+    else {service='';status=unavailableCopy[lang];}
+   }
   } catch { /* Storage may be disabled; booking remains usable. */ }
   void availability();
  });
@@ -47,15 +57,15 @@
   catch { /* Do not block sign-in when browser storage is unavailable. */ }
  }
  async function move(next:number){if(next>step && (step===1 && (!instrument || !service) || step===2 && !slot)){status=t('booking.select');return;}status='';step=next;await tick();heading?.focus();}
- async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()){status=t('booking.contactRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input})});const data=await res.json();if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;}}
+ async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()){status=t('booking.contactRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input})});const data=await res.json();if(res.status===409&&data.error==='repair_service_unavailable'){blockedServices=[...blockedServices,instrument+':'+service];service='';step=1;status=unavailableCopy[lang];await tick();heading?.focus();return;}if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;}}
 </script>
 <div class="max-w-3xl mx-auto bg-neutral-950 border border-white/10 rounded-md overflow-hidden">
  <div class="flex border-b border-white/10">{#each ['booking.service','booking.time','booking.details'] as key,index}<div class="min-w-0 flex-1 break-words px-1 py-4 text-center text-xs leading-snug uppercase sm:text-sm sm:tracking-widest" class:text-neutral-500={step<index+1}>{index+1}. {t(key)}</div>{/each}</div>
  <div class="p-6 md:p-10 space-y-6">
  <h2 bind:this={heading} tabindex="-1" class="font-serif text-2xl">{t(step===1?'booking.service':step===2?'booking.time':step===3?'booking.details':'booking.confirmed')}</h2>
  {#if step===1}
- <fieldset><legend class="sr-only">{t('booking.select')}</legend><div class="grid grid-cols-2 sm:grid-cols-3 gap-3">{#each REPAIR_INSTRUMENTS as id}<button class="p-4 border rounded-xl" class:bg-white={instrument===id} class:text-black={instrument===id} aria-pressed={instrument===id} onclick={()=>{instrument=id;service='';}}>{t('booking.'+id)}</button>{/each}</div></fieldset>
- <fieldset><legend class="mb-3 text-neutral-400">{t('booking.service')}</legend><div class="grid sm:grid-cols-2 gap-3">{#each services.filter(s=>!(instrument==='bassoon' && s==='basic')) as id}<button class="p-4 border rounded-xl text-left" class:bg-white={service===id} class:text-black={service===id} aria-pressed={service===id} onclick={()=>service=id}>{t(id==='assessment'?'booking.assessmentLabel':'booking.'+id)}</button>{/each}</div></fieldset>
+ <fieldset><legend class="sr-only">{t('booking.select')}</legend><div class="grid grid-cols-2 sm:grid-cols-3 gap-3">{#each REPAIR_INSTRUMENTS as id}<button class="p-4 border rounded-xl" class:bg-white={instrument===id} class:text-black={instrument===id} aria-pressed={instrument===id} onclick={()=>{instrument=id;service='';status='';}}>{t('booking.'+id)}</button>{/each}</div></fieldset>
+ <fieldset><legend class="mb-3 text-neutral-400">{t('booking.service')}</legend><div class="grid sm:grid-cols-2 gap-3">{#each services as entry (entry.service)}<button class="p-4 border rounded-xl text-left break-words" class:bg-white={service===entry.service} class:text-black={service===entry.service} aria-pressed={service===entry.service} onclick={()=>{service=entry.service;status='';}}>{entry.name ?? t('booking.'+entry.service)}</button>{/each}{#if instrument}<button class="p-4 border rounded-xl text-left" class:bg-white={service==='assessment'} class:text-black={service==='assessment'} aria-pressed={service==='assessment'} onclick={()=>{service='assessment';status='';}}>{t('booking.assessmentLabel')}</button>{/if}</div></fieldset>
  {#if instrument && service}
  <div class="space-y-2" aria-live="polite">
   <p>{t('booking.estimated')}: {selectedRepair?.referencePriceThb != null ? '~ ' + selectedRepair.referencePriceThb.toLocaleString(lang) + ' THB' : t('booking.assessment')}</p>
@@ -76,7 +86,7 @@
   <div class="rounded-2xl border border-white/10 bg-black/30 p-4 md:p-5"><h3 class="font-serif text-xl">{selectedDate?dateLabel(selectedDate):t('booking.selectCalendarDate')}</h3>{#if !selectedDaySlots.length}<p class="mt-4 text-neutral-400">{t('booking.calendarDayUnavailable')}</p>{:else}<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">{#each selectedDaySlots as available}<div><button type="button" class="min-h-12 w-full rounded-xl border border-white/20 p-3" class:bg-white={slot===available.startAt} class:text-black={slot===available.startAt} disabled={available.status!=='available'} aria-pressed={slot===available.startAt} onclick={()=>slot=available.startAt}>{timeLabel(available.startAt)} – {timeLabel(available.endAt)}<span class="mt-1 block text-sm" class:text-red-300={available.status==='unavailable'}>{t(available.status==='available'?'booking.statusAvailable':available.status==='booked'?'booking.statusBooked':available.status==='contact_directly'?'booking.statusContact':'booking.statusUnavailable')}</span></button>{#if available.status==='contact_directly'}<div class="mt-2 flex flex-wrap gap-2 text-sm"><a class="underline" href="mailto:designmusicthailand@gmail.com">{t('cart.contactEmail')}</a><a class="underline" href="https://www.facebook.com/DesignmusicInstrumentmusicAccessories" target="_blank" rel="noopener noreferrer">Facebook</a><a class="underline" href="https://www.instagram.com/designmusic_instrument/" target="_blank" rel="noopener noreferrer">Instagram</a></div>{/if}</div>{/each}</div>{/if}<p class="mt-4 text-xs text-neutral-500">{t('booking.calendarSlotDuration')}</p></div>
  </div>{/if}
  {:else if step===3}
- <p>{t('booking.'+instrument)} · {t(service==='assessment'?'booking.assessmentLabel':'booking.'+service)}</p><p>{dateLabel(slot)} · {timeLabel(slot)} · Asia/Bangkok (UTC+7)</p>
+ <p>{t('booking.'+instrument)} · {selectedRepair?.name ?? t(service==='assessment'?'booking.assessmentLabel':'booking.'+service)}</p><p>{dateLabel(slot)} · {timeLabel(slot)} · Asia/Bangkok (UTC+7)</p>
  <label for="booking-contact-name" class="block">{t('booking.contactName')}</label><input id="booking-contact-name" class="booking-input w-full" required maxlength="120" autocomplete="name" bind:value={contactName} />
  <label for="booking-contact-information" class="block">{t('booking.contactInformation')}</label><input id="booking-contact-information" class="booking-input w-full" required maxlength="500" aria-describedby="booking-contact-example" bind:value={contactInformation} /><p id="booking-contact-example" class="text-sm text-neutral-400">{t('booking.contactExample')}</p>
  <label for="booking-notes" class="block">{t('booking.notes')}</label><textarea id="booking-notes" class="booking-notes w-full min-h-32" maxlength="2000" bind:value={notes}></textarea><p class="text-sm text-neutral-400">{t('booking.photoHelp')}</p>

@@ -4,7 +4,9 @@
   import type { Locale } from "../../lib/catalog";
   import {
     REPAIR_INSTRUMENTS,
-    REPAIR_SERVICES,
+    isCustomRepairService,
+    localizedRepairName,
+    REPAIR_MAX_NAME_LENGTH,
     REPAIR_MAX_PRICE_THB,
     REPAIR_MAX_DETAIL_LENGTH,
     getRepairSelection,
@@ -12,11 +14,10 @@
   } from "../../lib/repair-guide";
 
   type Instrument = (typeof REPAIR_INSTRUMENTS)[number];
-  type Service = (typeof REPAIR_SERVICES)[number];
+  type Service = Entry["service"];
   type Entry = import("../../lib/repair-guide").RepairGuideEntry;
   let { lang = "en" } = $props<{ lang?: "en" | "th" }>();
   const instruments: Instrument[] = REPAIR_INSTRUMENTS;
-  const services: Service[] = REPAIR_SERVICES;
   const locales: Locale[] = ["en", "th", "ja", "zh-CN"];
   const names: Record<Locale, string> = {
     en: "English",
@@ -57,19 +58,34 @@
       (row) => row.instrument === instrument && row.service === service,
     ) ?? null,
   );
-  let currentLabel = $derived(
-    `${t(`booking.${instrument}`)} · ${t(`booking.${service}`)}`,
+  let serviceEntries = $derived(
+    entries.filter((row) => row.instrument === instrument),
   );
+  let custom = $derived(isCustomRepairService(service));
+  let nameValid = $derived(
+    !custom || Object.values(draft?.names ?? {}).some((name) => name.trim()),
+  );
+  const serviceName = (row: Entry) =>
+    localizedRepairName(row.names, lang) ?? t(`booking.${row.service}`);
   let priceText = $derived(
-    current?.referencePriceThb === null
-      ? say(
-          "Inspect first · quote required",
-          "ต้องตรวจสอบก่อน · แจ้งราคาหลังประเมิน",
-        )
-      : `${current?.referencePriceThb?.toLocaleString(lang)} THB`,
+    !current
+      ? "—"
+      : current.visible === false
+        ? say("Hidden from customers", "ซ่อนจากลูกค้า")
+        : current.referencePriceThb === null
+          ? say(
+              "Inspect first · quote required",
+              "ต้องตรวจสอบก่อน · แจ้งราคาหลังประเมิน",
+            )
+          : `${current?.referencePriceThb?.toLocaleString(lang)} THB`,
   );
   function snapshot(entry: Entry) {
-    draft = { ...entry, details: { ...entry.details } };
+    draft = {
+      ...entry,
+      names: { ...entry.names },
+      details: { ...entry.details },
+      visible: entry.visible !== false,
+    };
     savedSnapshot = JSON.stringify(draft);
     priceInputValid = true;
   }
@@ -97,18 +113,7 @@
         throw Error(data.error || "load_failed");
       entries = data.entries;
       loaded = true;
-      snapshot(
-        entries.find(
-          (row: Entry) =>
-            row.instrument === instrument && row.service === service,
-        ) ?? {
-          instrument,
-          service,
-          referencePriceThb: null,
-          details: {},
-          version: 0,
-        },
-      );
+      selectEntry();
       return true;
     } catch {
       loadFailed = true;
@@ -129,27 +134,40 @@
       select.value = kind === "instrument" ? instrument : service;
       return;
     }
-    if (kind === "instrument") {
-      instrument = next as Instrument;
-      if (instrument === "bassoon" && service === "basic") service = "standard";
-    } else service = next as Service;
+    if (kind === "instrument") instrument = next as Instrument;
+    else service = next as Service;
     status = "";
     conflict = false;
-    const entry = entries.find(
-      (row) => row.instrument === instrument && row.service === service,
-    );
-    if (entry) snapshot(entry);
-    else if (loaded)
-      snapshot({
-        instrument,
-        service,
-        referencePriceThb: null,
-        details: {},
-        version: 0,
-      });
+    selectEntry();
+  }
+  function selectEntry() {
+    const available = entries.filter((row) => row.instrument === instrument);
+    const entry =
+      available.find((row) => row.service === service) ?? available[0];
+    if (entry) {
+      service = entry.service;
+      snapshot(entry);
+    }
+  }
+  function addService() {
+    if (!canLeave()) return;
+    service = `custom-${crypto.randomUUID()}`;
+    draft = {
+      instrument,
+      service,
+      referencePriceThb: null,
+      names: {},
+      details: {},
+      visible: true,
+      version: 0,
+    };
+    savedSnapshot = "";
+    priceInputValid = true;
+    conflict = false;
+    status = "";
   }
   async function save() {
-    if (!draft || busy || !dirty) return;
+    if (!draft || busy || !dirty || !nameValid || !priceValid) return;
     busy = true;
     status = "";
     conflict = false;
@@ -182,10 +200,16 @@
         entry,
       ];
       snapshot(entry);
-      status = say(
-        "Saved. The estimate appears in booking. Descriptions appear on the customer pages in the selected language.",
-        "บันทึกแล้ว ราคาโดยประมาณจะแสดงในหน้าจอง รายละเอียดจะแสดงในหน้าลูกค้าตามภาษาที่ระบุ",
-      );
+      status =
+        entry.visible === false
+          ? say(
+              "Saved. This service is hidden from customers and booking.",
+              "บันทึกแล้ว รายการนี้ถูกซ่อนจากหน้าลูกค้าและหน้าจอง",
+            )
+          : say(
+              "Saved. This service is visible to customers and in booking.",
+              "บันทึกแล้ว รายการนี้แสดงในหน้าลูกค้าและหน้าจอง",
+            );
       statusKind = "success";
     } catch {
       status = say(
@@ -209,7 +233,9 @@
     statusKind = "info";
   }
   onMount(() => {
-    ({ instrument, service } = getRepairSelection(new URLSearchParams(window.location.search)));
+    ({ instrument, service } = getRepairSelection(
+      new URLSearchParams(window.location.search),
+    ));
     void load();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (dirty) {
@@ -230,13 +256,20 @@
     <h1 id="repair-guide-title">{say("Repair guide", "คู่มือการซ่อม")}</h1>
     <p>
       {say(
-        "Set customer estimates and descriptions by instrument and service. Saved prices and details appear on Repair Services and in booking. Other instruments appear in booking. Blank languages keep existing copy.",
-        "กำหนดราคาและรายละเอียดตามเครื่องดนตรีและบริการ ข้อมูลที่บันทึกจะแสดงในหน้าบริการซ่อมและหน้าจอง ส่วนเครื่องดนตรีอื่นจะแสดงในหน้าจอง ภาษาที่เว้นว่างใช้ข้อความเดิม",
+        "Set customer estimates and descriptions by instrument and service. Add, edit, or hide repair services. Published services use the same reference price on the repair page and in booking.",
+        "เพิ่ม แก้ไข หรือซ่อนรายการซ่อม รายการที่เปิดให้ลูกค้าเห็นใช้ราคาอ้างอิงเดียวกันในหน้าบริการซ่อมและหน้าจอง",
       )}
     </p>
-    <a class="repair-guide-public-link" href={repairServiceHref(lang, { instrument, service })} target="_blank" rel="noopener">
-      {instrument === "other" ? say("View booking estimate", "ดูราคาในหน้าจอง") : say("View on Repair Services", "ดูในหน้าบริการซ่อม")}
-    </a>
+    {#if current && current.visible !== false}<a
+        class="repair-guide-public-link"
+        href={repairServiceHref(lang, { instrument, service })}
+        target="_blank"
+        rel="noopener"
+      >
+        {instrument === "other" && !custom
+          ? say("View booking estimate", "ดูราคาในหน้าจอง")
+          : say("View on Repair Services", "ดูในหน้าบริการซ่อม")}
+      </a>{/if}
   </header>
   <div class="repair-guide-card">
     <div class="repair-guide-pickers">
@@ -259,19 +292,38 @@
           disabled={!loaded || busy || loadFailed}
           onchange={(event) => changeSelection(event, "service")}
         >
-          {#each services.filter((id) => !(instrument === "bassoon" && id === "basic")) as id}<option
-              value={id}
-            >
-              {t(`booking.${id}`)}
-            </option>{/each}
+          {#if custom && !current}<option value={service}>
+              {say("New service", "รายการใหม่")}
+            </option>{/if}
+          {#each serviceEntries as row (row.service)}
+            <option value={row.service}>
+              {serviceName(row)}{row.visible === false
+                ? say(" (hidden)", " (ซ่อน)")
+                : ""}
+            </option>
+          {/each}
         </select>
       </label>
     </div>
+    <button
+      type="button"
+      class="repair-guide-secondary repair-guide-add"
+      disabled={!loaded || busy || loadFailed}
+      onclick={addService}
+    >
+      {say("Add repair service", "เพิ่มรายการซ่อม")}
+    </button>
     {#if draft}
       <div class="repair-guide-current" aria-live="polite">
         <div>
           <span>{say("Selected service", "บริการที่เลือก")}</span><strong>
-            {currentLabel}
+            {t(`booking.${instrument}`)} · {localizedRepairName(
+              draft.names,
+              lang,
+            ) ??
+              (current
+                ? serviceName(current)
+                : say("New service", "รายการใหม่"))}
           </strong>
         </div>
         <div>
@@ -280,6 +332,43 @@
           </span><strong>{priceText}</strong>
         </div>
       </div>
+      <label class="repair-guide-visibility">
+        <input type="checkbox" bind:checked={draft.visible} disabled={busy} />
+        {say(
+          "Show on Repair Services and allow booking",
+          "แสดงในหน้าบริการซ่อมและเปิดให้จอง",
+        )}
+      </label>
+      {#if custom}
+        <fieldset class="repair-guide-service-names">
+          <legend>{say("Service name", "ชื่อรายการซ่อม")}</legend>
+          <p class="repair-guide-help">
+            {say(
+              "Enter at least one language. Untranslated names use an existing name.",
+              "ระบุชื่ออย่างน้อยหนึ่งภาษา ภาษาที่เว้นว่างจะใช้ชื่อที่มีอยู่",
+            )}
+          </p>
+          <div class="repair-guide-locales">
+            {#each locales as locale}
+              <label>
+                {names[locale]}
+                <input
+                  type="text"
+                  maxlength={REPAIR_MAX_NAME_LENGTH}
+                  value={draft.names?.[locale] ?? ""}
+                  disabled={busy}
+                  oninput={(event) => {
+                    draft!.names = {
+                      ...draft!.names,
+                      [locale]: event.currentTarget.value,
+                    };
+                  }}
+                />
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
       <label class="repair-guide-price">
         {say("Reference estimate (THB)", "ราคาอ้างอิง (THB)")}<span
           class="repair-guide-help"
@@ -385,7 +474,7 @@
         </button>{/if}<button
         type="button"
         class="repair-guide-save"
-        disabled={!dirty || !priceValid || busy || loadFailed}
+        disabled={!dirty || !priceValid || !nameValid || busy || loadFailed}
         onclick={save}
       >
         {busy
@@ -487,6 +576,30 @@
   }
   .repair-guide-current strong {
     overflow-wrap: anywhere;
+  }
+  .repair-guide-add {
+    margin-top: 1rem;
+  }
+  .repair-guide-editor .repair-guide-visibility {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 44px;
+    margin-block: 0.8rem;
+  }
+  .repair-guide-visibility input[type="checkbox"] {
+    width: 18px;
+    min-height: 18px;
+  }
+  .repair-guide-service-names {
+    margin-block: 1rem 1.5rem;
+  }
+  .repair-guide-service-names legend {
+    font-weight: 600;
+  }
+  .repair-guide-service-names p {
+    margin: 0.3rem 0 0.8rem;
   }
   .repair-guide-price {
     max-width: 32rem;

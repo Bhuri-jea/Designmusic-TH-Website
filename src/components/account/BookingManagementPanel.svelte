@@ -7,7 +7,7 @@
  import AccountNav from './AccountNav.svelte';
  import { sortBookingsUpcomingFirst } from '../../lib/booking';
 
- type Booking = { id: string; startAt: string; endAt: string; createdAt?: string; instrument: string; service: string; status: string; cancelledBy?: string | null; cancellationReason?: string | null };
+ type Booking = { id: string; startAt: string; endAt: string; createdAt?: string; instrument: string; service: string; serviceName?: string; status: string; cancelledBy?: string | null; cancellationReason?: string | null };
  type Slot = { startAt: string; endAt: string };
  let { lang } = $props<{ lang: Locale }>();
  let bookings = $state<Booking[] | null>(null), slots = $state<Slot[]>([]), visibleCount = $state(5);
@@ -67,7 +67,7 @@
   } catch { status = accountText(lang, 'archiveUnavailable'); } finally { pending = null; }
  }
  const instrumentLabel = (booking: Booking) => t(`booking.${booking.instrument}`);
- const serviceLabel = (booking: Booking) => t(booking.service === 'assessment' ? 'booking.assessmentLabel' : `booking.${booking.service}`);
+ const serviceLabel = (booking: Booking) => booking.serviceName ?? t(booking.service === 'assessment' ? 'booking.assessmentLabel' : `booking.${booking.service}`);
 </script>
 
 <div class="max-w-4xl mx-auto px-6 py-16 md:py-24 relative z-10">

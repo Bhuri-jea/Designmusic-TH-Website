@@ -20,3 +20,15 @@ test('public repair guide keeps legacy prices before migration and suppresses es
   const unavailable = await getPublicRepairGuide('en', async () => { throw new Error('network'); });
   assert.deepEqual(unavailable, []);
 });
+
+test('public guide filters hidden services and resolves a custom name in the requested locale', async () => {
+  const entries = await getPublicRepairGuide('ja', async () => [
+    { instrument: 'tenor', service: 'basic', referencePriceThb: 1200, details: {}, version: 1, visible: false },
+    {
+      instrument: 'tenor', service: 'custom-9a7c4b2e-1b65-4755-a64c-23592fd3fcd1',
+      referencePriceThb: 900, version: 1, visible: true, names: { th: 'เปลี่ยนนวม', ja: 'パッド交換' }, details: {},
+    },
+  ]);
+  assert.deepEqual(entries.map(entry => entry.name), ['パッド交換']);
+  assert.equal(entries[0].referencePriceThb, 900);
+});
