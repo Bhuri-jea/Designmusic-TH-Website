@@ -1,0 +1,23 @@
+---
+import type { Locale } from '../../lib/catalog';
+import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
+import { ui } from '../../i18n/ui';
+
+interface Props {
+  entry?: PublicRepairEntry;
+  lang: Locale;
+  class: string;
+}
+
+const { entry, lang, class: priceClass } = Astro.props;
+const price = entry?.referencePriceThb;
+const formatted = price == null ? '' : new Intl.NumberFormat(lang).format(price) + ' THB';
+const startingPrice = {
+  en: 'Start from ' + formatted,
+  th: 'เริ่มต้น ' + formatted,
+  ja: formatted + ' 〜',
+  'zh-CN': '起价 ' + formatted,
+};
+---
+<div class={priceClass}>{price == null ? ui[lang]['booking.assessment'] : startingPrice[lang]}</div>
+{entry?.details ? <p class="mt-4 grow whitespace-pre-line break-words">{entry.details}</p> : <slot />}

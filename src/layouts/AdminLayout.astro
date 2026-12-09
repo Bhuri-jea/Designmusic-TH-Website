@@ -1,0 +1,52 @@
+---
+import '../styles/global.css';
+import '../styles/admin.css';
+interface Props {
+  title: string;
+  lang?: 'en' | 'th';
+  active: 'overview' | 'products' | 'shipping' | 'repair-guide';
+}
+const { title, lang = 'en', active } = Astro.props;
+const th = lang === 'th';
+const prefix = th ? '/th' : '';
+const items = [
+  { key: 'overview', path: '', label: th ? 'ภาพรวม' : 'Overview', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z' },
+  { key: 'products', path: '/products', label: th ? 'สินค้า' : 'Products', icon: 'm12 3 9 5-9 5-9-5 9-5z M3 8v9l9 5 9-5V8 M12 13v9 M7.5 5.5l9 5' },
+  { key: 'shipping', path: '/shipping', label: th ? 'การจัดส่ง' : 'Shipping', icon: 'M1 3h14v13H1z M15 8h4l3 4v4h-7 M5.5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M18.5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' },
+  { key: 'repair-guide', path: '/repair-guide', label: th ? 'คู่มือการซ่อม' : 'Repair guide', icon: 'M4 3h15a1 1 0 0 1 1 1v16H5a3 3 0 0 1 0-6h15 M4 3v14 M8 7h8 M8 11h5 M5 20H3' },
+];
+const suffix = items.find(item => item.key === active)?.path ?? '';
+---
+<!doctype html>
+<html lang={lang} data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>{title} | Design Music</title>
+  </head>
+  <body class="admin-body">
+    <a class="admin-skip" href="#main-content">{th ? 'ข้ามไปยังเนื้อหา' : 'Skip to content'}</a>
+    <header class="admin-topbar">
+      <a class="admin-brand" href={`${prefix}/admin`}>Design Music <span>{th ? 'จัดการร้านค้า' : 'Studio admin'}</span></a>
+      <div class="admin-topbar-actions">
+        <nav class="admin-language" aria-label={th ? 'ภาษา' : 'Language'}>
+          <a href={`/admin${suffix}`} aria-current={!th ? 'true' : undefined}>EN</a>
+          <a href={`/th/admin${suffix}`} aria-current={th ? 'true' : undefined}>ไทย</a>
+        </nav>
+        <a class="admin-shop-link" href={prefix || '/'}>{th ? 'ดูเว็บไซต์' : 'View website'} <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <div class="admin-frame">
+      <aside class="admin-sidebar">
+        <p class="admin-sidebar-label">{th ? 'พื้นที่ทำงาน' : 'WORKSPACE'}</p>
+        <nav aria-label={th ? 'เมนูจัดการร้านค้า' : 'Admin navigation'}>
+          {items.map(item => <a class:list={['admin-nav-item', { 'is-active': item.key === active }]} href={`${prefix}/admin${item.path}`} aria-current={item.key === active ? 'page' : undefined}><svg class="admin-nav-icon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={item.icon}/></svg><span>{item.label}</span></a>)}
+        </nav>
+        <div class="admin-sidebar-note"><span class="admin-note-dot" aria-hidden="true"></span>{th ? 'สำหรับผู้ดูแลร้านค้า' : 'Seller workspace'}</div>
+      </aside>
+      <main id="main-content" class="admin-workspace" tabindex="-1"><slot /></main>
+    </div>
+  </body>
+</html>

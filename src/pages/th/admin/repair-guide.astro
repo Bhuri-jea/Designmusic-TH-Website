@@ -1,0 +1,12 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import RepairGuideEditor from '../../../components/account/RepairGuideEditor.svelte';
+import { requireAdmin } from '../../../lib/server/admin';
+import { HttpError } from '../../../lib/server/http';
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+let allowed = false, authStatus = 0, message = 'เครื่องมือผู้ขายไม่พร้อมใช้งาน';
+try { await requireAdmin(Astro.request); allowed = true; }
+catch (error) { if (error instanceof HttpError) { authStatus = error.status; Astro.response.status = error.status; message = error.status === 401 ? 'เข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาตเพื่อจัดการร้านค้า' : error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลร้านค้า' : 'เครื่องมือผู้ขายไม่พร้อมใช้งาน โปรดลองอีกครั้ง'; } }
+---
+<AdminLayout title="คู่มือการซ่อม · จัดการร้านค้า" lang="th" active="repair-guide">{allowed ? <RepairGuideEditor client:load lang="th"/> : <div class="mx-auto max-w-3xl"><h1 class="text-3xl font-semibold">จัดการร้านค้า</h1><p class="mt-4">{message}</p>{authStatus===401&&<a class="mt-6 inline-block underline" href="/th/login?returnTo=%2Fth%2Fadmin%2Frepair-guide">เข้าสู่ระบบ</a>}</div>}</AdminLayout>
