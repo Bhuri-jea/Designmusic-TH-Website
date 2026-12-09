@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "test": "node --experimental-strip-types --experimental-test-isolation=none --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --experimental-test-isolation=none --test tests/*.test.ts",
+    "import:repair-guide": "node scripts/import-repair-guide-from-page.mjs"
   },
   "dependencies": {
     "@astrojs/svelte": "^9.0.1",
