@@ -7,6 +7,8 @@
     REPAIR_SERVICES,
     REPAIR_MAX_PRICE_THB,
     REPAIR_MAX_DETAIL_LENGTH,
+    getRepairSelection,
+    repairServiceHref,
   } from "../../lib/repair-guide";
 
   type Instrument = (typeof REPAIR_INSTRUMENTS)[number];
@@ -181,8 +183,8 @@
       ];
       snapshot(entry);
       status = say(
-        "Saved. The estimate appears in booking. Descriptions appear under booking estimates, and replace the public Alto/Bassoon card bullets in that language.",
-        "บันทึกแล้ว ราคาโดยประมาณจะแสดงในหน้าจอง รายละเอียดจะแสดงใต้ราคา และแทนที่รายการหัวข้อบนการ์ดอัลโต/บาสซูนในภาษานั้น",
+        "Saved. The estimate appears in booking. Descriptions appear on the customer pages in the selected language.",
+        "บันทึกแล้ว ราคาโดยประมาณจะแสดงในหน้าจอง รายละเอียดจะแสดงในหน้าลูกค้าตามภาษาที่ระบุ",
       );
       statusKind = "success";
     } catch {
@@ -207,6 +209,7 @@
     statusKind = "info";
   }
   onMount(() => {
+    ({ instrument, service } = getRepairSelection(new URLSearchParams(window.location.search)));
     void load();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (dirty) {
@@ -227,10 +230,13 @@
     <h1 id="repair-guide-title">{say("Repair guide", "คู่มือการซ่อม")}</h1>
     <p>
       {say(
-        "Set customer estimates and descriptions by instrument and service. Estimates and descriptions appear in booking; descriptions replace the Alto/Bassoon card bullets in their language. Blank languages keep existing copy.",
-        "กำหนดราคาและรายละเอียดตามเครื่องดนตรีและบริการ ข้อมูลแสดงในหน้าจอง รายละเอียดแทนที่หัวข้อในการ์ดอัลโต/บาสซูนตามภาษานั้น ภาษาที่เว้นว่างใช้ข้อความเดิม",
+        "Set customer estimates and descriptions by instrument and service. Saved prices and details appear on Repair Services and in booking. Other instruments appear in booking. Blank languages keep existing copy.",
+        "กำหนดราคาและรายละเอียดตามเครื่องดนตรีและบริการ ข้อมูลที่บันทึกจะแสดงในหน้าบริการซ่อมและหน้าจอง ส่วนเครื่องดนตรีอื่นจะแสดงในหน้าจอง ภาษาที่เว้นว่างใช้ข้อความเดิม",
       )}
     </p>
+    <a class="repair-guide-public-link" href={repairServiceHref(lang, { instrument, service })} target="_blank" rel="noopener">
+      {instrument === "other" ? say("View booking estimate", "ดูราคาในหน้าจอง") : say("View on Repair Services", "ดูในหน้าบริการซ่อม")}
+    </a>
   </header>
   <div class="repair-guide-card">
     <div class="repair-guide-pickers">
@@ -402,7 +408,14 @@
   .repair-guide-heading h1 {
     margin: 0.35rem 0 0.75rem;
   }
-  .repair-guide-heading p:last-child {
+  .repair-guide-public-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--admin-accent);
+    text-decoration: underline;
+  }
+  .repair-guide-heading h1 + p {
     color: var(--admin-muted, #667085);
     line-height: 1.65;
     margin: 0;
