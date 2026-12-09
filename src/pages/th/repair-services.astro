@@ -51,8 +51,8 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
     <div class="mb-32" id="saxophone">
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">แซกโซโฟน</h2>
-        <p class="text-lg font-light text-neutral-400">เราใช้เชลแลคที่มีคุณภาพและนวมพิซโซนี่ของแท้</p>
-        <p class="text-lg font-light text-neutral-400">โซปราโน อัลโต้ เทเนอร์ บาริโทน ยินดีรับซ่อมทั้งหมด</p>
+        <p class="text-lg font-light text-neutral-400">เราใช้เชลแล็กคุณภาพดีและนวม Pisoni ของแท้</p>
+        <p class="text-lg font-light text-neutral-400">รับซ่อมแซกโซโฟนทุกประเภท ทั้งโซปราโน อัลโต เทเนอร์ และบาริโทน</p>
         <SaxophoneReferencePicker lang="th" selected={saxophone} />
       </div>
 
@@ -63,8 +63,8 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
             <h3 class="card-title text-2xl">พื้นฐาน</h3>
             <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับแต่งนวม</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> รองก๊อกใหม่และเปลี่ยนสักหลาด</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
@@ -80,8 +80,8 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
             <h3 class="card-title text-2xl text-black">มาตรฐาน</h3>
             <RepairReference lang="th" class="font-medium text-3xl my-4" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light">
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ทำความสะอาดตัวเครื่อง</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
@@ -99,13 +99,13 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
             <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ทำความสะอาดตัวเครื่อง</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> รองก๊อกใหม่และเปลี่ยนสักหลาด</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ขึ้นบุบ</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสักหลาด</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ซ่อมรอยบุบ</li>
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
@@ -121,7 +121,7 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
     <div>
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">บาซซูน</h2>
-        <p class="text-lg font-light text-neutral-400">เราใช้แชลคที่มีคุณภาพและแพดพิซโซนี่แท้ของเรา</p>
+        <p class="text-lg font-light text-neutral-400">เราใช้เชลแล็กคุณภาพดีและนวม Pisoni ของแท้</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
@@ -131,8 +131,8 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
             <h3 class="card-title text-2xl">มาตรฐาน</h3>
             <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ทำความสะอาดตัวเครื่อง</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
@@ -150,13 +150,13 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
             <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับหน้านวม</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนจุกไม้ก๊อก</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ทำความสะอาดตัวเครื่อง</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> รองก๊อกใหม่และเปลี่ยนสักหลาด</li>
-                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ขึ้นบุบ</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสักหลาด</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ซ่อมรอยบุบ</li>
               </ul>
             </RepairReference>
             <div class="card-actions justify-end mt-8">
