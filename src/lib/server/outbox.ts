@@ -121,6 +121,20 @@ export async function filterGoogleCalendarAvailability(slots: CalendarSlot[], en
   }
  return slots.filter(slot => available.has(slot.startAt));
 }
+export type BusyInterval = [string, string];
+// Merged busy intervals from the booking Google Calendar, or null when Google is not configured.
+export async function googleCalendarBusy(from: string, to: string, env: Env = getEnv, transport: Fetch = fetch): Promise<BusyInterval[] | null> {
+ const url = env('GOOGLE_SHEETS_WEBHOOK_URL');
+ const secret = env('GOOGLE_SHEETS_WEBHOOK_SECRET');
+ if (!url && !secret) return null;
+ if (!url || !secret) throw new HttpError(503, 'transport_configuration_unavailable');
+ const ack = await sendGoogleRequest({ action: 'busy', from, to }, env, transport, 12000, 131072) as { ok?: unknown; busy?: unknown };
+ if (!ack || typeof ack !== 'object' || Array.isArray(ack) || Object.keys(ack).sort().join(',') !== 'busy,ok' || ack.ok !== true || !Array.isArray(ack.busy)) throw Error('transport_acknowledgment');
+ return ack.busy.map(pair => {
+  if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || typeof pair[1] !== 'string' || !Number.isFinite(Date.parse(pair[0])) || !Number.isFinite(Date.parse(pair[1]))) throw Error('transport_acknowledgment');
+  return [pair[0], pair[1]] as BusyInterval;
+ });
+}
 async function sendEmail(job: Job, deps: OutboxDependencies, timeoutMs: number) {
  if(job.topic.startsWith('order_refund_')&&typeof job.payload.refundId==='string'){
   const latest=await bounded(()=>deps.rpc<any>('order_record',{p_id:job.payload.orderId}),timeoutMs);

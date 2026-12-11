@@ -205,7 +205,7 @@
       <button class="relative p-2 text-white hover:bg-white/10 rounded-sm transition-colors" bind:this={cartTrigger} aria-label={t('flow.cart')} onclick={toggleCart}>
         <ShoppingCart class="h-6 w-6" />
         {#if cart.count > 0}
-          <span class="absolute top-0 right-0 w-4 h-4 badge-primary text-[10px] font-bold rounded-full flex items-center justify-center">
+          <span class="absolute top-0 right-0 w-4 h-4 badge-primary text-[11.5px] font-bold rounded-full flex items-center justify-center">
             {cart.count}
           </span>
         {/if}

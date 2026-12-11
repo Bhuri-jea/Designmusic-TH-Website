@@ -282,3 +282,25 @@ test('reschedule validates database timestamps by instant while rejecting differ
 });
 
 test('date overrides change only the selected day and an empty override closes it',()=>{const overrides:DailyBookingHours={'2026-10-13':{},'2026-10-14':{'12:00':'available','12:30':'available','13:00':'contact_directly','13:30':'contact_directly'}};const slots=bookingCalendarSlots(now,DEFAULT_WEEKLY_BOOKING_HOURS,overrides);assert.equal(slots.some(s=>s.startAt.startsWith('2026-10-13')),false);const day=slots.filter(s=>s.startAt.startsWith('2026-10-14'));assert.deepEqual(day.map(s=>s.startAt.slice(11,16)),['05:00','05:30','06:00']);assert.equal(day[2].status,'contact_directly');assert.ok(slots.some(s=>s.startAt==='2026-10-15T01:00:00.000Z'));});
+
+test('admin calendar marks every 30-minute row busy when a Google Calendar event touches it, even outside opening hours', async () => {
+  const f = fixture();
+  f.deps.calendarAvailability = async slots => slots.filter(slot => !(Date.parse(slot.startAt) < Date.parse('2026-10-13T15:00:00Z') && Date.parse(slot.endAt) > Date.parse('2026-10-13T09:00:00Z')));
+  f.deps.select = async <T>() => [] as T[];
+  let busyAsked = 0;
+  // Calendar event 16:00-22:00 Bangkok on Tuesday 2026-10-13 (09:00Z-15:00Z).
+  f.deps.calendarBusy = async () => { busyAsked++; return [['2026-10-13T09:00:00Z', '2026-10-13T15:00:00Z']]; };
+  const admin = await bookingAvailability(f.deps, { includePast: true, includeAdminDetails: true });
+  const status = (iso: string) => admin.calendarSlots.find(slot => slot.startAt === iso)?.status;
+  for (const bangkok of ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30']) {
+    const utc = `${String(Number(bangkok.slice(0, 2)) - 7).padStart(2, '0')}:${bangkok.slice(3)}`;
+    assert.equal(status(`2026-10-13T${utc}:00.000Z`), 'unavailable', `${bangkok} should be busy`);
+  }
+  assert.equal(status('2026-10-13T15:00:00.000Z'), undefined); // 22:00 is free again
+  assert.equal(status('2026-10-13T08:30:00.000Z'), 'unavailable'); // 15:30 one-hour slot touches 16:00
+  await bookingAvailability(f.deps);
+  assert.equal(busyAsked, 1, 'public availability must not run the extra admin lookup');
+  f.deps.calendarBusy = async () => { throw Error('transport_http_503'); };
+  const fallback = await bookingAvailability(f.deps, { includePast: true, includeAdminDetails: true });
+  assert.ok(fallback.calendarSlots.length > 0);
+});

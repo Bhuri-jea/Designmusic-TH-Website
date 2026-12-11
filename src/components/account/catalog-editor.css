@@ -75,7 +75,7 @@
   gap: 1rem;
 }
 .catalog-editor .catalog-entry + .catalog-entry { margin-top: 1rem; }
-.catalog-editor .catalog-help { color: var(--catalog-muted); font-size: .95rem; margin-block: .5rem 1rem; }
+.catalog-editor .catalog-help { color: var(--catalog-muted); font-size: 1rem; margin-block: .5rem 1rem; }
 .catalog-editor .actions {
   z-index: 5;
   align-items: center;
@@ -86,7 +86,7 @@
   box-shadow: 0 -5px 20px #0003;
 }
 .catalog-editor .table-wrap { overscroll-behavior-x: contain; }
-.catalog-editor th { color: var(--catalog-muted); font-size: .95rem; }
+.catalog-editor th { color: var(--catalog-muted); font-size: 1rem; }
 .catalog-editor th, .catalog-editor td { vertical-align: top; padding: .75rem .5rem; }
 .catalog-editor .layout-rows { display: grid; gap: .75rem; margin-block: 1rem; }
 .catalog-editor .layout-row {
@@ -109,7 +109,7 @@
   padding: .4rem .65rem;
   background: #453a36;
   color: #f7e4bd;
-  font-size: .95rem;
+  font-size: 1rem;
 }
 .catalog-editor .layout-row > button { flex-shrink: 0; }
 .catalog-editor .catalog-image-preview {
@@ -172,7 +172,7 @@
 .catalog-editor .layout-rows { display:grid;gap:.75rem;margin-block:1rem; }
 .catalog-editor .layout-row { display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.85rem;border:1px solid var(--catalog-line);border-radius:.65rem;background:var(--catalog-surface); }
 .catalog-editor .layout-labels { display:flex;flex:1 1 12rem;flex-wrap:wrap;gap:.5rem; }
-.catalog-editor .layout-labels > :is(span,button) { display:inline-flex;align-items:center;gap:.4rem;border:1px solid #a08b73;border-radius:.4rem;padding:.4rem .65rem;background:#453a36;color:#f7e4bd;font-size:.95rem; }
+.catalog-editor .layout-labels > :is(span,button) { display:inline-flex;align-items:center;gap:.4rem;border:1px solid #a08b73;border-radius:.4rem;padding:.4rem .65rem;background:#453a36;color:#f7e4bd;font-size:1rem; }
 .catalog-editor .layout-row > button { flex-shrink:0; }
 .catalog-editor .catalog-image-preview { display:block;width:6rem;height:6rem;flex:0 0 6rem;border:1px solid var(--catalog-line);border-radius:.5rem;object-fit:contain;background:#f5f1e8; }
 .catalog-editor .live-preview { min-width:0;padding:0;border:1px solid var(--catalog-line);border-radius:.85rem;background:var(--catalog-surface); }

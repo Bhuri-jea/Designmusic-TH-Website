@@ -16,6 +16,10 @@ function doPost(e) {
       validateAvailability(body);
       return reportJson({ ok: true, availableStartAt: availableStartTimes(calendarId, body.slots) });
     }
+    if (body.action === 'busy') {
+      validateBusy(body);
+      return reportJson({ ok: true, busy: busyIntervals(calendarId, body.from, body.to) });
+    }
     var spreadsheetId = props.getProperty('SPREADSHEET_ID');
     if (!spreadsheetId) throw new Error('configuration_or_body');
     validateReport(body, secret);
@@ -120,6 +124,38 @@ function validateAvailability(body) {
       seen[slot.startAt]) throw new Error('invalid_availability');
     seen[slot.startAt] = true;
   });
+}
+function validateBusy(body) {
+  if (Object.keys(body).sort().join(',') !== 'action,from,reportSecret,to' ||
+    !validInstant(body.from) || !validInstant(body.to) ||
+    Date.parse(body.to) <= Date.parse(body.from) || Date.parse(body.to) - Date.parse(body.from) > 100 * 86400000) throw new Error('invalid_busy');
+}
+// Every non-cancelled, non-transparent Calendar event that touches [from, to),
+// merged into as few [start, end] ISO intervals as possible.
+function busyIntervals(calendarId, from, to) {
+  var events = [], pageToken;
+  do {
+    var response = Calendar.Events.list(calendarId, {
+      timeMin: from, timeMax: to, singleEvents: true,
+      showDeleted: false, maxResults: 2500, pageToken: pageToken
+    });
+    events = events.concat(response.items || []);
+    pageToken = response.nextPageToken;
+  } while (pageToken);
+  var spans = [];
+  events.forEach(function(event) {
+    if (event.status === 'cancelled' || event.transparency === 'transparent' || !event.start || !event.end) return;
+    var start = calendarInstant(event.start), end = calendarInstant(event.end);
+    if (isFinite(start) && isFinite(end) && end > start) spans.push([start, end]);
+  });
+  spans.sort(function(a, b) { return a[0] - b[0]; });
+  var merged = [];
+  spans.forEach(function(span) {
+    var last = merged[merged.length - 1];
+    if (last && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
+    else merged.push([span[0], span[1]]);
+  });
+  return merged.map(function(span) { return [new Date(span[0]).toISOString(), new Date(span[1]).toISOString()]; });
 }
 function availableStartTimes(calendarId, slots) {
   if (!slots.length) return [];
