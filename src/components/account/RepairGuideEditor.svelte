@@ -681,8 +681,8 @@
           class="repair-guide-help"
         >
           {say(
-            "Blank means inspect for a quote.",
-            "เว้นว่างเพื่อประเมินราคา",
+            "Leave blank to quote the price after inspection.",
+            "เว้นว่างไว้หากต้องการแจ้งราคาหลังตรวจ",
           )}
         </span><input
           type="number"
