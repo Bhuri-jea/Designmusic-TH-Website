@@ -3,6 +3,7 @@
   import { hasValidShippingPricePrecision, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
   import { adminText, type AdminLocale } from '../../lib/admin-ui-i18n';
   import AdminRateRows from './AdminRateRows.svelte';
+  import { withThailand } from '../../lib/shipping-countries';
 
   type BandDraft = ShippingRateRowDraft;
   let { lang = 'en' } = $props<{ lang?: AdminLocale }>();
@@ -99,7 +100,7 @@
       }).sort((a, b) => a.maxGrams - b.maxGrams);
       if (bands.length) shippingRates[key] = bands;
     }
-    const enabled = settings.allowed_countries as string[];
+    const enabled = withThailand(settings.allowed_countries);
     if (!enabled.length) {
       status = t('saveError'); return;
     }
@@ -115,7 +116,7 @@
 </script>
 
 <section class="admin-shipping space-y-8" aria-labelledby="shipping-title">
-  <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1><p role="status" aria-live="polite" class="mt-2">{status}</p></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
+  <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
   <aside class="rounded-2xl border border-white/10 bg-white/5 p-4" aria-labelledby="fx-title">
     <h2 id="fx-title" class="font-medium">{t('rateSource')}</h2>
     {#if fx}<p class="mt-2">1 USD = ฿{Number(fx.usdThb).toFixed(4)} · 1 JPY = ฿{Number(fx.jpyThb).toFixed(5)}</p><p class="mt-1 text-sm text-neutral-400">{t('rateDate')}: {fx.date} · {t('rateProvider')}: {fx.source}</p>{:else if fxFailed}<p class="mt-2 text-amber-200">{t('rateUnavailable')}</p>{/if}
@@ -148,5 +149,8 @@
       </div>
     </section>
   </div>
-  <button class="btn btn-primary" disabled={saving} onclick={save}>{saving ? t('saving') : t('saveShipping')}</button>
+  <div class="flex flex-wrap items-center justify-between gap-4" style="position:sticky;bottom:0;z-index:20;margin-top:1.5rem;padding:.75rem 1rem;border-top:1px solid #c9ccd3;background:rgba(245,245,247,.97);backdrop-filter:blur(4px)">
+    <p role="status" aria-live="polite" class="min-w-0 flex-1">{status}</p>
+    <button class="btn btn-primary" disabled={saving} onclick={save}>{saving ? t('saving') : t('saveShipping')}</button>
+  </div>
 </section>
