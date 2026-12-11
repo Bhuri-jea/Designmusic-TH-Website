@@ -27,4 +27,7 @@ end $$;
 revoke all on function public.admin_delete_catalog_sku(uuid) from public, anon, authenticated;
 grant execute on function public.admin_delete_catalog_sku(uuid) to service_role;
 
+-- Make the new function visible to the API immediately.
+notify pgrst, 'reload schema';
+
 commit;
