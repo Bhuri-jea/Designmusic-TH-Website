@@ -17,6 +17,7 @@ export type RepairGuideEntry = {
   version: number;
   names?: Partial<Record<Locale, string>>;
   visible?: boolean;
+  deleted?: boolean;
 };
 
 const basePrices = { basic: 1000, standard: 3500, overhaul: 5000 };

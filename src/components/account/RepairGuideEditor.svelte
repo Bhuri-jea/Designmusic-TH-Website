@@ -132,7 +132,7 @@
     if (response.ok && Array.isArray(data.entries)) entries = data.entries;
   }
   async function deleteRow(row: Entry) {
-    if (busy || toggling || !isCustomRepairService(row.service)) return;
+    if (busy || toggling) return;
     const label = `${t(`booking.${row.instrument}`)} · ${serviceName(row)}`;
     if (isSelected(row) && dirty) {
       listStatus = say(
@@ -543,17 +543,15 @@
                   >
                     {say("Edit", "แก้ไข")}
                   </button>
-                  {#if isCustomRepairService(row.service)}
-                    <button
-                      type="button"
-                      class="repair-guide-secondary"
-                      aria-label={say(`Delete ${label}`, `ลบ ${label}`)}
-                      disabled={busy || Boolean(toggling)}
-                      onclick={() => deleteRow(row)}
-                    >
-                      {say("Delete", "ลบ")}
-                    </button>
-                  {/if}
+                  <button
+                    type="button"
+                    class="repair-guide-secondary"
+                    aria-label={say(`Delete ${label}`, `ลบ ${label}`)}
+                    disabled={busy || Boolean(toggling)}
+                    onclick={() => deleteRow(row)}
+                  >
+                    {say("Delete", "ลบ")}
+                  </button>
                 </td>
               </tr>
             {:else}
@@ -683,8 +681,8 @@
           class="repair-guide-help"
         >
           {say(
-            "Blank means inspect for a quote. Otherwise use whole baht from 1 to 10,000,000.",
-            "เว้นว่างเพื่อประเมินราคา หรือระบุจำนวนบาทเต็มตั้งแต่ 1 ถึง 10,000,000",
+            "Leave blank to quote the price after inspection.",
+            "เว้นว่างไว้หากต้องการแจ้งราคาหลังตรวจ",
           )}
         </span><input
           type="number"
