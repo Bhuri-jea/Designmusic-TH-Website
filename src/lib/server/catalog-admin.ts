@@ -1,7 +1,7 @@
 import {CATALOG_LOCALES,validateCatalogProduct} from '../catalog-model';
 import {requireAdmin} from './admin';
 import {HttpError} from './http';
-import {rpc,select} from './supabase';
+import {rpc,select,SupabaseRequestError} from './supabase';
 import {CATALOG_PRODUCT_ORDER} from './catalog-order';
 
 export async function listCatalog(request:Request,search='',lifecycle=''){
@@ -30,4 +30,4 @@ function validatedCatalog(payload:unknown,forPublication:boolean,allowedLocalIma
 }
 export async function saveCatalogProduct(request:Request,id:string,payload:unknown){await requireAdmin(request);const existing=await getCatalogProduct(request,id),allowed=new Set(existing.images.filter((image:any)=>String(image.url).startsWith('/images/')).map((image:any)=>image.url));const product=validatedCatalog({...payload as object,id},existing.lifecycle==='published',allowed);const saved=await rpc<string>('admin_save_catalog_product_with_presentation',{p_payload:product});return {id:saved,product:await getCatalogProduct(request,saved)};}
 export async function setCatalogLifecycle(request:Request,id:string,lifecycle:unknown){await requireAdmin(request);if(!['draft','published','archived'].includes(String(lifecycle)))throw new HttpError(400,'invalid_catalog_lifecycle');if(lifecycle==='published'){const product=await getCatalogProduct(request,id),allowed=new Set(product.images.filter((image:any)=>String(image.url).startsWith('/images/')).map((image:any)=>image.url));validatedCatalog(product,true,allowed);}await rpc('admin_set_catalog_lifecycle',{p_product_id:id,p_lifecycle:lifecycle});return {ok:true,product:await getCatalogProduct(request,id)};}
-
+export async function deleteCatalogSku(request:Request,productId:string,skuId:string){await requireAdmin(request);if(!/^[0-9a-f-]{36}$/i.test(skuId))throw new HttpError(400,'invalid_catalog_sku');const product=await getCatalogProduct(request,productId);if(!product.skus.some((sku:any)=>sku.id===skuId))throw new HttpError(404,'sku_not_found');try{await rpc('admin_delete_catalog_sku',{p_catalog_sku_id:skuId});}catch(error){if(error instanceof SupabaseRequestError){if(error.databaseCode==='23503')throw new HttpError(409,'sku_in_use');if(error.databaseCode==='23514')throw new HttpError(409,'last_active_sku');if(error.databaseCode==='P0002')throw new HttpError(404,'sku_not_found');}throw error;}return {ok:true,product:await getCatalogProduct(request,productId)};}
