@@ -169,7 +169,7 @@
         listStatusKind = "error";
         return;
       }
-      if (!response.ok) throw Error(data.error || "delete_failed");
+      if (!response.ok) throw Error([data.error || "delete_failed", data.dbCode].filter(Boolean).join(" / "));
       const wasSelected = isSelected(row);
       entries = entries.filter((item) => rowKey(item) !== rowKey(row));
       if (wasSelected) {
@@ -179,10 +179,11 @@
       }
       listStatus = say(`${label} was deleted.`, `ลบ ${label} แล้ว`);
       listStatusKind = "success";
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
       listStatus = say(
-        `Could not delete ${label}. Try again.`,
-        `ลบ ${label} ไม่สำเร็จ โปรดลองอีกครั้ง`,
+        `Could not delete ${label}. Try again.${reason ? ` (${reason})` : ""}`,
+        `ลบ ${label} ไม่สำเร็จ โปรดลองอีกครั้ง${reason ? ` (${reason})` : ""}`,
       );
       listStatusKind = "error";
     } finally {
