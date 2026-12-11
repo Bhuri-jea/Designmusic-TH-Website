@@ -19,4 +19,7 @@ $$;
 revoke all on function public.admin_delete_repair_service(text,text,bigint) from public,anon,authenticated;
 grant execute on function public.admin_delete_repair_service(text,text,bigint) to service_role;
 
+-- Make the new function visible to the API immediately.
+notify pgrst, 'reload schema';
+
 commit;

@@ -25,9 +25,12 @@ export function errorResponse(error: unknown): Response {
     const items=error.code==='stock_unavailable'&&Array.isArray(error.details?.items)
       ? [...new Set(error.details.items.filter(item=>typeof item==='string'&&item.trim()).map(item=>item.trim().slice(0,160)))].slice(0,20)
       : [];
-    return jsonResponse(items.length?{error:error.code,items}:{error:error.code},error.status);
+    // Short database error codes (for example 42883) help the seller report a failing admin action.
+    const dbCode=(error as {databaseCode?:unknown}).databaseCode;
+    const diagnostic=error.status>=500&&typeof dbCode==='string'&&/^[0-9A-Za-z]{5,8}$/.test(dbCode)?{dbCode}:{};
+    return jsonResponse(items.length?{error:error.code,items}:{error:error.code,...diagnostic},error.status);
   }
-  return jsonResponse({ error: 'service_unavailable' }, 503);
+  return jsonResponse({ error: 'service_unavailable', kind: error instanceof Error ? error.name : 'unknown' }, 503);
 }
 
 export function assertSameOrigin(request: Request): void {
