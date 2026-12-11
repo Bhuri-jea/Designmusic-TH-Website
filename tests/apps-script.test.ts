@@ -142,3 +142,15 @@ test('Apps Script accepts the repair service name that custom repair services ad
  const bad = fixture();
  assert.equal(bad.send({...payload,customer:{...customer,repairServiceName:'x'.repeat(301)}}).ok,false);assert.equal(bad.rows.length,0);
 });
+
+test('Apps Script busy action returns merged busy intervals and ignores cancelled or transparent events', () => {
+ const f=fixture();
+ f.events.set('a',{ start:{dateTime:'2026-12-16T09:00:00Z'}, end:{dateTime:'2026-12-16T12:00:00Z'}, status:'confirmed' });
+ f.events.set('b',{ start:{dateTime:'2026-12-16T11:00:00Z'}, end:{dateTime:'2026-12-16T15:00:00Z'}, status:'confirmed' });
+ f.events.set('c',{ start:{dateTime:'2026-12-17T03:00:00Z'}, end:{dateTime:'2026-12-17T04:00:00Z'}, transparency:'transparent' });
+ f.events.set('d',{ start:{dateTime:'2026-12-18T03:00:00Z'}, end:{dateTime:'2026-12-18T04:00:00Z'}, status:'cancelled' });
+ const result=f.send({reportSecret:'secret',action:'busy',from:'2026-12-11T00:00:00Z',to:'2027-02-11T00:00:00Z'});
+ assert.deepEqual(result,{ok:true,busy:[['2026-12-16T09:00:00.000Z','2026-12-16T15:00:00.000Z']]});
+ for(const patch of [{to:'2026-12-10T00:00:00Z'},{to:'2027-06-01T00:00:00Z'},{from:'bad'},{extra:1}])
+  assert.equal(fixture().send({reportSecret:'secret',action:'busy',from:'2026-12-11T00:00:00Z',to:'2027-02-11T00:00:00Z',...patch}).ok,false);
+});

@@ -3,7 +3,7 @@ import { requireCustomer, type Customer } from './customer.ts';
 import { requireAdmin } from './admin.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { HttpError } from './http.ts';
-import { filterGoogleCalendarAvailability } from './outbox.ts';
+import { filterGoogleCalendarAvailability, googleCalendarBusy } from './outbox.ts';
 import type { Locale } from '../catalog.ts';
 export type BookingRecord = { id: string; customerId: string; requestKey: string; fingerprint: string; startAt: string; endAt: string; instrument: string; service: string; serviceName?: string | null; notes: string; locale: Locale; status: string; createdAt: string; cancelledBy?: string | null; cancellationReason?: string | null };
 type BookingRow = { id: string; customer_id: string; start_at: string; end_at: string; instrument: string; service: string; customer_snapshot?: { repairServiceName?: string }; notes: string; locale: Locale; status: string; created_at: string; cancelled_by?: string | null; cancellation_reason?: string | null };
@@ -15,8 +15,9 @@ export type BookingDependencies = {
   weeklyHours?: () => Promise<WeeklyBookingHours>;
   dailyHours?: () => Promise<DailyBookingHours>;
   calendarAvailability?: (slots: BookingSlot[]) => Promise<BookingSlot[] | null>;
+  calendarBusy?: (from: string, to: string) => Promise<Array<[string, string]> | null>;
 };
-export const bookingDependencies: BookingDependencies = { now: Date.now, customer: requireCustomer, rpc, select, weeklyHours: () => rpc<WeeklyBookingHours>('booking_weekly_hours', {}), dailyHours:()=>rpc<DailyBookingHours>('booking_date_hours',{}), calendarAvailability: filterGoogleCalendarAvailability };
+export const bookingDependencies: BookingDependencies = { now: Date.now, customer: requireCustomer, rpc, select, weeklyHours: () => rpc<WeeklyBookingHours>('booking_weekly_hours', {}), dailyHours:()=>rpc<DailyBookingHours>('booking_date_hours',{}), calendarAvailability: filterGoogleCalendarAvailability, calendarBusy: (from, to) => googleCalendarBusy(from, to) };
 function publicBooking(record: BookingRecord) {
   const { id, startAt, endAt, instrument, service, notes, locale, status, createdAt, cancelledBy, cancellationReason } = record;
   return { id, startAt, endAt, timeZone: BOOKING_TIME_ZONE, instrument, service, ...(record.serviceName ? {serviceName:record.serviceName} : {}), notes, locale, status, createdAt, cancelledBy: cancelledBy ?? null, cancellationReason: cancellationReason ?? null };
@@ -82,6 +83,24 @@ export async function bookingAvailability(deps = bookingDependencies, options: {
   const availableStarts = new Set(calendarAvailable?.map(slot => slot.startAt));
   const fullCalendarSlots = withBooking.map(slot => (slot.status === 'available' || slot.status === 'contact_directly') && calendarAvailable !== null && Date.parse(slot.startAt) > deps.now() && !availableStarts.has(slot.startAt)
     ? { ...slot, status: 'unavailable' as BookingSlotStatus } : slot);
+  // Admin view: any Google Calendar event touching a 30-minute row makes that row busy,
+  // even when the row is outside opening hours or has no one-hour slot of its own.
+  if (options.includeAdminDetails && deps.calendarBusy && !calendarFailed) {
+    try {
+      const busy = await deps.calendarBusy(startAt, endAt);
+      if (busy?.length) {
+        const spans = busy.map(([a, b]) => [Date.parse(a), Date.parse(b)] as const);
+        const known = new Set(fullCalendarSlots.map(slot => Date.parse(slot.startAt)));
+        for (let day = Date.parse(`${window.from}T00:00:00Z`); day <= Date.parse(`${window.to}T00:00:00Z`); day += 86400000) {
+          for (let half = 0; half < 32; half++) {
+            const rowStart = day + (8 * 60 + half * 30 - 7 * 60) * 60000, rowEnd = rowStart + 1800000;
+            if (known.has(rowStart) || rowStart < Date.parse(startAt) - 1800000 || rowStart >= Date.parse(endAt)) continue;
+            if (spans.some(([from, to]) => from < rowEnd && to > rowStart)) fullCalendarSlots.push({ startAt: new Date(rowStart).toISOString(), endAt: new Date(rowEnd).toISOString(), status: 'unavailable' });
+          }
+        }
+      }
+    } catch { /* The website keeps working with the per-slot checks above if the extra lookup fails. */ }
+  }
   for (const booking of taken) if (!fullCalendarSlots.some(slot => Date.parse(slot.startAt) === Date.parse(booking.start_at))) {
     fullCalendarSlots.push({ startAt: booking.start_at, endAt: booking.end_at, status: 'booked' });
   }

@@ -1,6 +1,6 @@
 <script lang="ts">
  import { onMount } from 'svelte';
- import { DEFAULT_WEEKLY_BOOKING_HOURS, bookingDayHours } from '../../lib/booking';
+ import { bookingDayHours } from '../../lib/booking';
  type Locale='en'|'th';
  type SlotStatus='available'|'contact_directly'|'booked'|'unavailable';
  type Hours=Record<string,'available'|'contact_directly'>;
@@ -22,7 +22,6 @@
  const weekDayLabel=(day:number)=>new Intl.DateTimeFormat(lang,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2026,9,18+day)));
  function hoursRange(day:number){const times=Object.keys(weeklyDraft[String(day)]??{}).sort();if(!times.length)return {start:'08:00',end:'18:00'};const last=times.at(-1)!,end=Number(last.slice(0,2))*60+Number(last.slice(3))+30;return {start:times[0],end:`${String(Math.floor(end/60)).padStart(2,'0')}:${String(end%60).padStart(2,'0')}`};}
  function changeWeekDay(day:number,enabled:boolean,start=hoursRange(day).start,end=hoursRange(day).end){if(enabled&&start>=end){weeklyMessage='rangeError';return;}const hours:Hours=enabled?bookingDayHours(start,end):{};weeklyDraft={...weeklyDraft,[String(day)]:hours};weeklyDirty=true;weeklyMessage='';}
- function restoreWeek(){weeklyDraft=Object.fromEntries(Array.from({length:7},(_,day)=>[String(day),{...DEFAULT_WEEKLY_BOOKING_HOURS[String(day)]}]));weeklyDirty=true;weeklyMessage='';}
  async function saveWeek(apply=false){if(!data||busy)return;busy=true;weeklyMessage='';try{let url='/api/admin/booking-hours',body:unknown={weeklyHours:weeklyDraft};if(apply){const monday=dateAt(selectedDate);monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);url='/api/admin/booking-calendar';body={weekStart:dateString(monday)};}const response=await fetch(url,{method:apply?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok)throw Error();if(!apply){data={...data,weeklyHours:structuredClone($state.snapshot(weeklyDraft))};weeklyDirty=false;}weeklyMessage=apply?'applied':'saved';void loadCalendar(true);}catch{weeklyMessage='error';}finally{busy=false;}}
  let slots=$derived(Array.from({length:32},(_,i)=>{const minutes=8*60+i*30;return `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;}));
  const dateAt=(value:string)=>new Date(`${value}T12:00:00Z`);
@@ -79,7 +78,7 @@
   <div class="weekly-table"><table><thead><tr><th>{w('day')}</th><th>{w('open')}</th><th>{w('from')}</th><th>{w('to')}</th></tr></thead><tbody>
    {#each weekDays as day}{@const range=hoursRange(day)}{@const enabled=Object.keys(weeklyDraft[String(day)]??{}).length>0}<tr><th>{weekDayLabel(day)}</th><td><input type="checkbox" aria-label={`${weekDayLabel(day)} ${w('open')}`} checked={enabled} disabled={busy} onchange={event=>changeWeekDay(day,event.currentTarget.checked)} /></td><td><select aria-label={`${weekDayLabel(day)} ${w('from')}`} disabled={busy||!enabled} value={range.start} onchange={event=>changeWeekDay(day,true,event.currentTarget.value,range.end)}>{#each slots as time}<option value={time}>{time}</option>{/each}</select></td><td><select aria-label={`${weekDayLabel(day)} ${w('to')}`} disabled={busy||!enabled} value={range.end} onchange={event=>changeWeekDay(day,true,range.start,event.currentTarget.value)}>{#each slots.slice(1) as time}<option value={time}>{time}</option>{/each}</select></td></tr>{/each}
   </tbody></table></div>
-  <div class="actions"><button class="save" disabled={busy||!weeklyDirty} onclick={()=>saveWeek()}>{w('save')}</button><button class="reset" disabled={busy} onclick={restoreWeek}>{w('restore')}</button><button class="reset" disabled={busy||weeklyDirty} onclick={()=>saveWeek(true)}>{w('apply')}</button></div>
+  <div class="actions"><button class="save" disabled={busy||!weeklyDirty} onclick={()=>saveWeek()}>{w('save')}</button><button class="reset" disabled={busy||weeklyDirty} onclick={()=>saveWeek(true)}>{w('apply')}</button></div>
   {#if weeklyDirty}<p class="hint">{w('unsaved')}</p>{/if}{#if weeklyMessage}<p role="status" class="feedback" class:error={weeklyMessage==='error'||weeklyMessage==='rangeError'}>{w(weeklyMessage as keyof typeof weeklyWords.en)}</p>{/if}
  </section>
  <div class="layout">
