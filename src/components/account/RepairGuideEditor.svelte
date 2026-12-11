@@ -774,7 +774,7 @@
     margin: 0;
   }
   .repair-guide-eyebrow {
-    font-size: 0.75rem;
+    font-size: 0.8625rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--admin-accent, #0066cc);
@@ -834,7 +834,7 @@
   }
   .repair-guide-current span,
   .repair-guide-help {
-    font-size: 0.8rem;
+    font-size: 0.92rem;
     color: var(--admin-muted, #616169);
     font-weight: 400;
   }
@@ -872,7 +872,7 @@
     margin-top: 0.25rem;
   }
   .repair-guide-price-error {
-    font-size: 0.82rem;
+    font-size: 0.943rem;
     font-weight: 400;
     color: var(--admin-danger, #a32727);
   }
@@ -892,11 +892,11 @@
   .repair-guide-language-heading p {
     margin: 0;
     color: var(--admin-muted, #616169);
-    font-size: 0.875rem;
+    font-size: 1.0062rem;
     line-height: 1.5;
   }
   .repair-guide-language-heading > span {
-    font-size: 0.75rem;
+    font-size: 0.8625rem;
     white-space: nowrap;
     color: var(--admin-muted, #616169);
   }
@@ -922,11 +922,11 @@
     border-radius: 0.65rem;
     background: var(--admin-bg, #f5f5f7);
     font-weight: 400;
-    font-size: 0.875rem;
+    font-size: 1.0062rem;
   }
   .repair-guide-preview > span {
     display: block;
-    font-size: 0.72rem;
+    font-size: 0.828rem;
     color: var(--admin-muted, #616169);
     margin-bottom: 0.4rem;
   }
@@ -1030,7 +1030,7 @@
   .repair-guide-overview-head p {
     margin: 0;
     color: var(--admin-muted, #616169);
-    font-size: 0.875rem;
+    font-size: 1.0062rem;
   }
   .repair-guide-editor .repair-guide-filter {
     flex-direction: row;
@@ -1052,11 +1052,11 @@
   .repair-guide-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.925rem;
+    font-size: 1.0637rem;
   }
   .repair-guide-table th {
     text-align: left;
-    font-size: 0.75rem;
+    font-size: 0.8625rem;
     font-weight: 600;
     color: var(--admin-muted, #616169);
     background: var(--admin-bg, #f5f5f7);
@@ -1145,13 +1145,13 @@
     transform: translateX(16px);
   }
   .repair-guide-switch-text {
-    font-size: 0.875rem;
+    font-size: 1.0062rem;
     min-width: 4.5rem;
   }
   .repair-guide-list-status {
     margin: 0.75rem 0 0;
     min-height: 1.4rem;
-    font-size: 0.875rem;
+    font-size: 1.0062rem;
     color: var(--admin-muted, #616169);
   }
   .repair-guide-list-status.repair-guide-error {
@@ -1245,7 +1245,7 @@
     }
     .repair-guide-table td[data-label]::before {
       content: attr(data-label);
-      font-size: 0.8rem;
+      font-size: 0.92rem;
       color: var(--admin-muted, #616169);
     }
     .repair-guide-table .repair-guide-num {

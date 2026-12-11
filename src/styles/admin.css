@@ -42,7 +42,7 @@
   white-space: nowrap;
 }
 .admin-brand span {
-  font-size: 13px;
+  font-size: 14.95px;
   letter-spacing: 0;
   color: var(--admin-muted);
   margin-left: 20px;
@@ -53,7 +53,7 @@
   display: flex;
   align-items: center;
   gap: 26px;
-  font-size: 14px;
+  font-size: 16.1px;
 }
 .admin-language {
   display: flex;
@@ -99,7 +99,7 @@
 }
 .admin-sidebar-label {
   margin: 0 16px 16px;
-  font-size: 11px;
+  font-size: 12.65px;
   letter-spacing: 1.6px;
   font-weight: 600;
   color: var(--admin-muted);
@@ -137,7 +137,7 @@
 .admin-sidebar-note {
   margin-top: auto;
   padding: 24px 14px 0;
-  font-size: 12px;
+  font-size: 13.8px;
   color: var(--admin-muted);
   display: flex;
   align-items: center;
@@ -212,7 +212,7 @@
   box-shadow: 0 1px 2px #00000005;
   text-transform: none;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 16.1px;
   line-height: 1.45;
   white-space: normal;
   height: auto;
@@ -233,7 +233,7 @@
 .admin-workspace .btn-sm {
   min-height: 34px;
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 14.95px;
 }
 .admin-workspace :is(.danger, .btn-error) {
   color: var(--admin-danger);
@@ -313,7 +313,7 @@
   border-radius: 7px;
   background: #f1f1f5;
   color: #55555e;
-  font-size: 12px;
+  font-size: 13.8px;
   font-weight: 500;
 }
 .admin-workspace .alert {
@@ -327,7 +327,7 @@
   display: none;
 }
 .admin-workspace table {
-  font-size: 14px;
+  font-size: 16.1px;
 }
 .admin-workspace th {
   font-weight: 500;
@@ -377,7 +377,7 @@
 .admin-workspace :is(.category-tag, .state) {
   border-color: var(--admin-border);
   background: #f1f1f5;
-  font-size: 12px;
+  font-size: 13.8px;
 }
 .admin-workspace .actions {
   background: #fffffff5;
@@ -390,7 +390,7 @@
 }
 .admin-workspace :is(.hint, .unsaved, .catalog-help) {
   color: #69592f;
-  font-size: 14px;
+  font-size: 16.1px;
 }
 .admin-workspace .catalog-layout :is(th, td) {
   border-color: var(--admin-border);
@@ -411,7 +411,7 @@
   transform: translateY(0);
 }
 .admin-eyebrow {
-  font-size: 11px;
+  font-size: 12.65px;
   font-weight: 600;
   letter-spacing: 1.5px;
   color: var(--admin-muted);
@@ -616,7 +616,7 @@
 }
 .admin-body .admin-workspace .day small {
   color: #5c5c65;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 .admin-body .admin-workspace .day.selected {
   border-color: var(--admin-accent);
@@ -708,7 +708,7 @@
     padding: 16px;
   }
   .admin-body .admin-workspace .booking-calendar .day small {
-    font-size: 9px;
+    font-size: 10.35px;
     overflow-wrap: anywhere;
   }
   .admin-body .admin-workspace .calendar-pane {
@@ -775,7 +775,7 @@
     gap: 16px;
   }
   .admin-shop-link {
-    font-size: 12px;
+    font-size: 13.8px;
   }
   .admin-frame {
     display: block;
@@ -801,7 +801,7 @@
     flex-direction: column;
     gap: 4px;
     padding: 10px 4px;
-    font-size: 12px;
+    font-size: 13.8px;
     text-align: center;
     line-height: 1.4;
   }
