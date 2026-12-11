@@ -120,3 +120,16 @@ test('Apps Script accepts long preferred contact but rejects unknown or invalid 
   const f=fixture();assert.equal(f.send({...payload,customer:{...customer,...patch}}).ok,false);assert.equal(f.rows.length,0);
  }
 });
+
+test('Apps Script puts the customer phone number in the calendar event and sheet, and still accepts older snapshots', () => {
+ const f = fixture();
+ const customer = {name:'Account name',email:'buyer@example.test',contactName:'Booking name',contactInformation:'LINE: musician',contactPhone:'081-234-5678',accountEmail:'buyer@example.test'};
+ assert.equal(f.send({...payload,customer}).ok,true);
+ assert.equal(f.rows[1][6],'081-234-5678');
+ assert.match(f.events.get(id.replaceAll('-','')).description,/Phone: 081-234-5678\nContact information: LINE: musician/);
+ const legacy = fixture();
+ assert.equal(legacy.send({...payload,customer:{name:'Account name',email:'buyer@example.test',contactName:'Booking name',contactInformation:'LINE: musician',accountEmail:'buyer@example.test'}}).ok,true);
+ assert.match(legacy.events.get(id.replaceAll('-','')).description,/Phone: Not provided/);
+ const bad = fixture();
+ assert.equal(bad.send({...payload,customer:{...customer,contactPhone:42}}).ok,false);assert.equal(bad.rows.length,0);
+});

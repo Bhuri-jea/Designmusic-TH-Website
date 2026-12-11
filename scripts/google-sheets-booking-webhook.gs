@@ -56,7 +56,7 @@ function doPost(e) {
     } else {
       var eventBody = {
         summary: 'Design Music repair: ' + body.instrument + ' / ' + body.service,
-        description: 'Booking ID: ' + body.bookingId + '\nName: ' + customer.name + '\nEmail: ' + customer.email + '\nPhone: ' + customer.phone + '\nContact information: ' + (customer.contactInformation || 'Not provided') + '\nNotes: ' + body.notes,
+        description: 'Booking ID: ' + body.bookingId + '\nName: ' + customer.name + '\nEmail: ' + customer.email + '\nPhone: ' + (customer.phone || 'Not provided') + '\nContact information: ' + (customer.contactInformation || 'Not provided') + '\nNotes: ' + body.notes,
         start: { dateTime: body.startAt, timeZone: 'Asia/Bangkok' },
         end: { dateTime: body.endAt, timeZone: 'Asia/Bangkok' },
         visibility: 'private',
@@ -92,16 +92,17 @@ function validateReport(body, secret) {
 }
 function reportCustomer(customer) {
   if (!customer || typeof customer !== 'object' || Array.isArray(customer)) throw new Error('invalid_customer');
-  var keys = Object.keys(customer).sort().join(',');
+  var keys = Object.keys(customer).filter(function (k) { return k !== 'contactPhone'; }).sort().join(',');
   var legacy = keys === 'email,name,phone';
   var current = keys === 'accountEmail,contactInformation,contactName,email,name' || keys === 'accountEmail,contactInformation,contactName,email,name,phone';
   if ((!legacy && !current) || typeof customer.name !== 'string' || customer.name.length > 120 ||
       typeof customer.email !== 'string' || customer.email.length > 320 ||
       customer.phone != null && (typeof customer.phone !== 'string' || customer.phone.length > 40)) throw new Error('invalid_customer');
+  if (customer.contactPhone != null && (typeof customer.contactPhone !== 'string' || customer.contactPhone.length > 40)) throw new Error('invalid_customer');
   if (current && (!validContact(customer.contactName, 120) || !validContact(customer.contactInformation, 500) ||
       typeof customer.accountEmail !== 'string' || customer.accountEmail.length > 320)) throw new Error('invalid_customer');
   return { name: current ? customer.contactName : customer.name, email: current ? customer.accountEmail : customer.email,
-    phone: customer.phone || '', contactInformation: current ? customer.contactInformation : '' };
+    phone: customer.contactPhone || customer.phone || '', contactInformation: current ? customer.contactInformation : '' };
 }
 function validContact(value, limit) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= limit && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);

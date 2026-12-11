@@ -3,11 +3,11 @@
  import {ui} from '../../i18n/ui';
  import {localizedPath} from '../../utils/navigation';
  import type {Locale} from '../../lib/catalog';
- import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
+ import {bookingDayKey,groupBookingSlotsByDay,validBookingPhone} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
  let {lang='en'}=$props<{lang?:Locale}>();
  const t=(key:string)=>ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];
- let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
+ let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),contactPhone=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
  let slots=$state<{startAt:string,endAt:string}[]>([]),calendarSlots=$state<{startAt:string;endAt:string;status:'available'|'booked'|'contact_directly'|'unavailable'}[]>([]),availabilitySource=$state('database'),heading=$state<HTMLHeadingElement>(),month=$state({year:0,month:0}),windowFrom=$state(''),windowTo=$state('');
  let lastFingerprint='',requestKey='';
  const instruments=['soprano','alto','tenor','baritone','bassoon','other'];
@@ -33,16 +33,16 @@
    if (requestedSlot && /^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(requestedSlot)) slot=requestedSlot;
    const draft = readBookingDraft(sessionStorage.getItem(BOOKING_DRAFT_KEY));
    sessionStorage.removeItem(BOOKING_DRAFT_KEY);
-   if (draft) { instrument=draft.instrument;service=draft.service;slot=draft.slot;contactName=draft.contactName;contactInformation=draft.contactInformation;notes=draft.notes;selectedDate=dateKey(slot);step=2; }
+   if (draft) { instrument=draft.instrument;service=draft.service;slot=draft.slot;contactName=draft.contactName;contactInformation=draft.contactInformation;contactPhone=draft.contactPhone;notes=draft.notes;selectedDate=dateKey(slot);step=2; }
   } catch { /* Storage may be disabled; booking remains usable. */ }
   void availability();
  });
  function saveSignInDraft() {
-  try { sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify({instrument,service,slot,contactName,contactInformation,notes,savedAt:Date.now()})); }
+  try { sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify({instrument,service,slot,contactName,contactInformation,contactPhone,notes,savedAt:Date.now()})); }
   catch { /* Do not block sign-in when browser storage is unavailable. */ }
  }
  async function move(next:number){if(next>step && (step===1 && (!instrument || !service) || step===2 && !slot)){status=t('booking.select');return;}status='';step=next;await tick();heading?.focus();}
- async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()){status=t('booking.contactRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input})});const data=await res.json();if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;}}
+ async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()||!validBookingPhone(contactPhone)){status=t('booking.contactRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,contactPhone,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input})});const data=await res.json();if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;}}
 </script>
 <div class="max-w-3xl mx-auto bg-neutral-950 border border-white/10 rounded-md overflow-hidden">
  <div class="flex border-b border-white/10">{#each ['booking.service','booking.time','booking.details'] as key,index}<div class="min-w-0 flex-1 break-words px-1 py-4 text-center text-xs leading-snug uppercase sm:text-sm sm:tracking-widest" class:text-neutral-500={step<index+1}>{index+1}. {t(key)}</div>{/each}</div>
@@ -68,6 +68,7 @@
  <p>{t('booking.'+instrument)} · {t(service==='assessment'?'booking.assessmentLabel':'booking.'+service)}</p><p>{dateLabel(slot)} · {timeLabel(slot)} · Asia/Bangkok (UTC+7)</p>
  <label for="booking-contact-name" class="block">{t('booking.contactName')}</label><input id="booking-contact-name" class="booking-input w-full" required maxlength="120" autocomplete="name" bind:value={contactName} />
  <label for="booking-contact-information" class="block">{t('booking.contactInformation')}</label><input id="booking-contact-information" class="booking-input w-full" required maxlength="500" aria-describedby="booking-contact-example" bind:value={contactInformation} /><p id="booking-contact-example" class="text-sm text-neutral-400">{t('booking.contactExample')}</p>
+ <label for="booking-contact-phone" class="block">{t('booking.contactPhone')}</label><input id="booking-contact-phone" class="booking-input w-full" type="tel" inputmode="tel" required minlength="6" maxlength="30" pattern="[0-9+()./ \-]{6,30}" autocomplete="tel" bind:value={contactPhone} />
  <label for="booking-notes" class="block">{t('booking.notes')}</label><textarea id="booking-notes" class="booking-notes w-full min-h-32" maxlength="2000" bind:value={notes}></textarea><p class="text-sm text-neutral-400">{t('booking.photoHelp')}</p>
  {:else if saved}
  <p>{t('booking.confirmed')}</p><p>{dateLabel(saved.startAt)} · {timeLabel(saved.startAt)} – {timeLabel(saved.endAt)} · Asia/Bangkok</p><a class="btn" href={localizedPath('/profile/bookings',lang)}>{t('flow.manageBookings')}</a>

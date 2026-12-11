@@ -29,6 +29,10 @@ test('weekly booking hours save expands the five-day default to the seven-day SQ
  assert.equal((await handler.bookingHoursPatch(request({weeklyHours:{'0':{},'7':{}}}))).status,400);
  assert.equal((await handler.bookingHoursPatch(request({weeklyHours:{'1':{},'2':{},'3':{},'4':{}}}))).status,400);
  assert.equal((await handler.bookingHoursPatch(request({weeklyHours:{'1':{'08:15':'available'}}}))).status,400);
+ const late={...fullWeek,'3':{'08:00':'available','22:00':'available','22:30':'available','23:00':'available','23:30':'available'}};
+ assert.equal((await handler.bookingHoursPatch(request({weeklyHours:late}))).status,200);assert.deepEqual(saved,late);
+ assert.equal((await handler.bookingHoursPatch(request({weeklyHours:{...fullWeek,'3':{'00:00':'available'}}}))).status,400);
+ assert.equal((await handler.bookingHoursPatch(request({weeklyHours:{...fullWeek,'3':{'24:00':'available'}}}))).status,400);
 });
 test('admin Google subject allowlist rejects missing and foreign identity before any inventory read/write',async()=>{for(const subject of ['','buyer']){const f=fixture();f.subject=subject;assert.equal((await f.handler.inventoryGet(new Request('https://shop.test'))).status,subject?403:401);assert.equal((await f.handler.inventoryPatch(write({sku:'endplug-plain',onHand:4}))).status,subject?403:401);assert.equal(f.calls,0);}});
 test('admin rejects namespaced Supabase identities even when the allowlist contains them',async()=>{

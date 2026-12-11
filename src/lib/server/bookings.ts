@@ -35,7 +35,7 @@ export async function createBooking(request: Request, body: Record<string, unkno
   }
   let record: BookingRecord;
   try {
-    record = await deps.rpc<BookingRecord>('create_booking', { p_customer_id: customer.id, p_request_key: validated.requestKey, p_fingerprint: validated.fingerprint, p_start_at: validated.startAt, p_end_at: validated.endAt, p_instrument: validated.instrument, p_service: validated.service, p_contact_name: validated.contactName, p_contact_information: validated.contactInformation, p_notes: validated.notes, p_locale: validated.locale });
+    record = await deps.rpc<BookingRecord>('create_booking', { p_customer_id: customer.id, p_request_key: validated.requestKey, p_fingerprint: validated.fingerprint, p_start_at: validated.startAt, p_end_at: validated.endAt, p_instrument: validated.instrument, p_service: validated.service, p_contact_name: validated.contactName, p_contact_information: validated.contactInformation, p_contact_phone: validated.contactPhone, p_notes: validated.notes, p_locale: validated.locale });
   } catch (error) {
     if (error instanceof SupabaseRequestError && error.status === 409) throw new HttpError(409, 'booking_conflict');
     if (error instanceof SupabaseRequestError && error.databaseCode === '22023') throw new HttpError(400, 'invalid_booking');
@@ -54,7 +54,7 @@ export async function ownedBookings(request: Request, id?: string, deps = bookin
     return publicBooking({ id: row.id, customerId: row.customer_id, requestKey: '', fingerprint: '', startAt: row.start_at, endAt: row.end_at, instrument: row.instrument, service: row.service, notes: row.notes, locale: row.locale, status: row.status, createdAt: row.created_at, cancelledBy: row.cancelled_by, cancellationReason: row.cancellation_reason });
   });
 }
-type AdminBookingDetail = { id:string; startAt:string; endAt:string; status:string; instrument:string; service:string; notes:string; contactName:string; contactInformation:string };
+type AdminBookingDetail = { id:string; startAt:string; endAt:string; status:string; instrument:string; service:string; notes:string; contactName:string; contactInformation:string; contactPhone:string };
 export async function bookingAvailability(deps = bookingDependencies, options: { googleFailure?: 'throw' | 'unavailable'; includePast?: boolean; includeAdminDetails?: boolean } = {}) {
   const weeklyHours = deps.weeklyHours ? await deps.weeklyHours() : DEFAULT_WEEKLY_BOOKING_HOURS;
   const dailyHours=deps.dailyHours?await deps.dailyHours():{};
@@ -99,6 +99,7 @@ export async function bookingAvailability(deps = bookingDependencies, options: {
     id: row.id ?? '', startAt: row.start_at, endAt: row.end_at, status: row.status ?? 'confirmed',
     instrument: row.instrument ?? '', service: row.service ?? '', notes: row.notes ?? '',
     contactName: typeof row.customer_snapshot?.contactName === 'string' && row.customer_snapshot.contactName.trim() ? row.customer_snapshot.contactName : 'Contact information not provided',
+    contactPhone: typeof row.customer_snapshot?.contactPhone === 'string' ? row.customer_snapshot.contactPhone : '',
     contactInformation: typeof row.customer_snapshot?.contactInformation === 'string' && row.customer_snapshot.contactInformation.trim() ? row.customer_snapshot.contactInformation : 'Contact information not provided',
   }));
   return result as { timeZone:string; from:string; to:string; source:string; availabilityError:string|null; slots:BookingSlot[]; calendarSlots:Array<BookingSlot&{status:BookingSlotStatus}>; bookings?:AdminBookingDetail[] };
