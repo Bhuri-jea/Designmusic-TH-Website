@@ -125,7 +125,7 @@
     <section class="min-w-0 space-y-4" aria-labelledby="domestic-rates">
       <h2 id="domestic-rates" class="font-serif text-2xl">{t('domestic')}</h2>
       <label class="block">{t('service')}<select class="input mt-1 w-full" bind:value={domesticService}>{#each domesticServices as service}<option value={service}>{serviceLabel(service)}</option>{/each}</select></label>
-      <label class="flex items-center gap-3"><input type="checkbox" checked={settings.allowed_countries.includes('TH')} onchange={event => setEnabled('TH', event.currentTarget.checked)}/>{t('enableDestination')}</label>
+      <p class="text-sm text-neutral-300">{t('thailandAlways')}</p>
       <h3 class="text-sm font-medium">{countryName('TH')} · {serviceLabel(domesticService)}</h3>
       <AdminRateRows rates={rates[dKey] ?? []} {lang} onRemove={index => removeBand(dKey, index)} onPrice={(index, value) => { rates[dKey][index].thb = value; rates = { ...rates }; }} onWeight={(index, value) => changeWeight(dKey, index, value)}/>
       <div class="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2">
