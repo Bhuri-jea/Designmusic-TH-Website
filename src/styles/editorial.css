@@ -77,16 +77,16 @@ body[data-design-surface=account] #main-content{background:var(--editorial-plum)
 /* Desktop copy and working controls stay readable at normal viewing distance.
    Phone and tablet layouts keep their compact sizing below this breakpoint. */
 @media(min-width:1024px){
- #main-content{font-size:20px}
- #main-content :is(.text-sm){font-size:18px}
- #main-content :is(.text-xs){font-size:17.5px}
- body:not([data-design-surface=product]) #main-content :is(p,li){font-size:20px}
- body:is([data-design-surface=account],[data-design-surface=admin]) #main-content :is(.text-sm,label,dt,dd,table,input:not([type=checkbox]):not([type=radio]),select,textarea,button){font-size:19px}
- body:is([data-design-surface=account],[data-design-surface=admin]) #main-content .text-xs{font-size:18px}
- .site-header .header-links>a,.site-header .header-links>div>a{font-size:18px}
- .site-header .product-menu-heading,.site-header .product-menu-item{font-size:18px}
- .site-footer :is(p,li,a,h4){font-size:19px}
- body[data-design-surface=home] #main-content .editorial-hero-copy>p:first-child{font-size:19px}
+ #main-content{font-size:22px}
+ #main-content :is(.text-sm){font-size:20px}
+ #main-content :is(.text-xs){font-size:19px}
+ body:not([data-design-surface=product]) #main-content :is(p,li){font-size:22px}
+ body:is([data-design-surface=account],[data-design-surface=admin]) #main-content :is(.text-sm,label,dt,dd,table,input:not([type=checkbox]):not([type=radio]),select,textarea,button){font-size:21px}
+ body:is([data-design-surface=account],[data-design-surface=admin]) #main-content .text-xs{font-size:20px}
+ .site-header .header-links>a,.site-header .header-links>div>a{font-size:20px}
+ .site-header .product-menu-heading,.site-header .product-menu-item{font-size:20px}
+ .site-footer :is(p,li,a,h4){font-size:21px}
+ body[data-design-surface=home] #main-content .editorial-hero-copy>p:first-child{font-size:21px}
 }
 
 /* Readable editorial copy at 100% zoom, including the dark About callout. */
@@ -95,6 +95,6 @@ body[data-design-surface=about] #main-content .about-feature .text-neutral-300{c
 body[data-design-surface=about] #main-content .about-callout :is(.text-white,.btn-secondary){color:#f5f1e8}
 body[data-design-surface=about] #main-content .about-callout .btn-secondary{border-color:#c8bec7}
 @media(min-width:1024px){
- body[data-design-surface=about] #main-content p{font-size:clamp(1.3rem,1.5vw,1.55rem);line-height:1.75}
- body[data-design-surface=product] #main-content :is(p,li,legend,label,button,select){font-size:1.2rem}
+ body[data-design-surface=about] #main-content p{font-size:clamp(1.4rem,1.6vw,1.65rem);line-height:1.75}
+ body[data-design-surface=product] #main-content :is(p,li,legend,label,button,select){font-size:1.3rem}
 }
