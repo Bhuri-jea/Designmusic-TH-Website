@@ -223,7 +223,8 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     const params = {
         mode: 'payment',
         ui_mode: 'hosted_page',
-        payment_method_types: ['card'],
+        // PromptPay only accepts Thai baht, so it is offered on baht carts alongside cards.
+        payment_method_types: order.currency === 'thb' ? ['card', 'promptpay'] : ['card'],
         adaptive_pricing: {
             enabled: false
         },
