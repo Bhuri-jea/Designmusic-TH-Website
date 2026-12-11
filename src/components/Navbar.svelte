@@ -57,7 +57,7 @@
   async function initializeShipping(){
     configError=false;
     const [configResult,profileResult]=await Promise.allSettled([fetch('/api/shipping-config',{cache:'no-store',signal:AbortSignal.timeout(15000)}),fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(15000)})]);
-    try{if(configResult.status!=='fulfilled'||!configResult.value.ok)throw Error();const config=await configResult.value.json();shippingCountries=Array.isArray(config.countries)?config.countries:[];pickupEnabled=config.pickupEnabled===true;configLoaded=true;}catch{configError=true;shippingStatus='shipping-options-unavailable';configLoaded=true;}
+    try{if(configResult.status!=='fulfilled'||!configResult.value.ok)throw Error();const config=await configResult.value.json();shippingCountries=Array.isArray(config.countries)?[...config.countries.filter((code:string)=>code==='TH'),...config.countries.filter((code:string)=>code!=='TH')]:[];pickupEnabled=config.pickupEnabled===true;configLoaded=true;}catch{configError=true;shippingStatus='shipping-options-unavailable';configLoaded=true;}
     if(profileResult.status==='fulfilled')await applyProfileResponse(profileResult.value);else{profileError=true;profileLoaded=true;}
     resolveInitialCountry();
   }
@@ -68,7 +68,7 @@
     try{const result=await response.json();profileCustomer=result.customer??null;if(!addressDirty){recipientName=profileCustomer?.name??'';address={...emptyAddress(),...(profileCustomer?.shippingAddress??{})};}profileLoaded=true;resolveInitialCountry();}catch{profileError=true;profileLoaded=true;resolveInitialCountry();}
   }
   async function loadProfile(){try{const response=await fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(15000)});await applyProfileResponse(response);}catch{profileError=true;profileLoaded=true;}}
-  function resolveInitialCountry(){if(!configLoaded||!profileLoaded||countryInitialized&&shippingCountries.includes(shippingCountry))return;const saved=profileCustomer?.shippingAddress?.country;shippingCountry=shippingCountries.includes(saved)?saved:shippingCountries.includes('TH')?'TH':shippingCountries[0]??'';selectedService=shippingCountry==='TH'?'ems_local':'epacket';countryInitialized=true;}
+  function resolveInitialCountry(){if(!configLoaded||!profileLoaded||countryInitialized&&shippingCountries.includes(shippingCountry))return;const saved=profileCustomer?.shippingAddress?.country;shippingCountry=shippingCountries.includes('TH')?'TH':shippingCountries.includes(saved)?saved:shippingCountries[0]??'';selectedService=shippingCountry==='TH'?'ems_local':'epacket';countryInitialized=true;}
   function setShippingCountry(value:string){shippingCountry=value;selectedService=value==='TH'?'ems_local':'epacket';pickupSelected=false;quoteRequestState='';shippingQuote=null;shippingStatus='';++quoteSequence;}
   function markAddressDirty(){addressDirty=true;shippingQuote=null;shippingStatus='';quoteRequestState='';++quoteSequence;}
   function addressRequiredForCountry(country=shippingCountry){const saved=profileCustomer?.shippingAddress;return !profileCustomer?.name?.trim()||!saved||saved.country!==country||!saved.line1?.trim()||!saved.city?.trim()||!saved.postal_code?.trim();}
