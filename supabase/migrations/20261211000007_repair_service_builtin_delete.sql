@@ -6,7 +6,7 @@ begin;
 -- Custom services are still removed from the table outright.
 alter table public.repair_guide add column deleted boolean not null default false;
 
-drop function public.admin_delete_repair_service(text,text,bigint);
+drop function if exists public.admin_delete_repair_service(text,text,bigint);
 create function public.admin_delete_repair_service(
   p_instrument text, p_service text, p_expected_version bigint
 ) returns bigint language plpgsql security invoker set search_path = '' as $$
