@@ -25,7 +25,7 @@ export const PATCH:APIRoute=async({request})=>{
   if(Object.keys(body).sort().join(',')!=='date,hours'||typeof body.date!=='string'||!validDate||body.date<window.from||body.date>window.to
      ||body.hours!==null&&(!body.hours||typeof body.hours!=='object'||Array.isArray(body.hours)))throw new HttpError(400,'invalid_booking_date');
   if(body.hours!==null)for(const [time,status] of Object.entries(body.hours as object)){
-   if(!/^(0[8-9]|1[0-9]):(00|30)$/.test(time)||!['available','contact_directly'].includes(String(status)))throw new HttpError(400,'invalid_booking_hours');
+   if(!/^(0[8-9]|1[0-9]|2[0-3]):(00|30)$/.test(time)||!['available','contact_directly'].includes(String(status)))throw new HttpError(400,'invalid_booking_hours');
   }
   await rpc('admin_set_booking_date',{p_date:body.date,p_hours:body.hours});
   return jsonResponse({ok:true});

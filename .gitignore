@@ -8,6 +8,9 @@ dist/
 mockups/
 /docs/agents/
 /docs/
+/Claude outputs
+/scripts
+CLAUDE.md
 
 # dependencies
 node_modules/

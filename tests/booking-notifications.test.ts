@@ -19,3 +19,15 @@ test('booking changes notify buyer and seller in four languages with escaped adm
   }
  }
 });
+
+test('seller booking email shows the customer phone number separately from contact information', () => {
+ const env = (name: string) => ({ EMAIL_FROM: 'shop@example.test', SELLER_EMAIL: 'seller@example.test' })[name];
+ const base = { bookingId: '22222222-2222-4222-8222-222222222222', startAt: '2026-10-28T04:00:00Z', instrument: 'alto', service: 'basic', notes: '', recipient: null, customer: { name: 'Buyer', email: 'buyer@example.test', contactName: 'Buyer', contactInformation: 'LINE: buyer', contactPhone: '081-234-5678' } };
+ for (const locale of ['en', 'th', 'ja', 'zh-CN']) {
+  const html = notification('booking_seller', { ...base, locale }, env).html;
+  assert.match(html, /081-234-5678/);
+  assert.match(html, /LINE: buyer/);
+ }
+ const old = notification('booking_seller', { ...base, locale: 'en', customer: { ...base.customer, contactPhone: undefined } }, env).html;
+ assert.match(old, /Phone: Not provided/);
+});

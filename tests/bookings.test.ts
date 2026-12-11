@@ -4,7 +4,7 @@ import { bookingSlots, bookingCalendarSlots, bookingDateWindow, bookingDayHours,
 import { adminCancelBooking, bookingAvailability, cancelBooking, createBooking, ownedBookings, rescheduleBooking, type BookingDependencies } from '../src/lib/server/bookings.ts';
 const key = '22222222-2222-4222-8222-222222222222';
 const now = Date.parse('2026-10-12T16:59:59Z'); // 23:59:59 Monday Bangkok
-const body = { requestKey: key, slot: '2026-10-13T03:00:00.000Z', instrument: 'alto', service: 'basic', contactName: '  Nori  ', contactInformation: ' LINE: nori-music ', notes: '  careful  ', locale: 'ja' };
+const body = { requestKey: key, slot: '2026-10-13T03:00:00.000Z', instrument: 'alto', service: 'basic', contactName: '  Nori  ', contactInformation: ' LINE: nori-music ', contactPhone: ' 081-234-5678 ', notes: '  careful  ', locale: 'ja' };
 test('customer booking ordering puts nearest upcoming first and retains recent history/cancellations',()=>{
   const rows=[{id:'past',status:'confirmed',startAt:'2026-10-10T03:00:00Z'},{id:'far',status:'confirmed',startAt:'2026-10-15T03:00:00Z'},{id:'near',status:'confirmed',startAt:'2026-10-13T03:00:00Z'},{id:'cancelled',status:'cancelled',startAt:'2026-10-14T03:00:00Z'}];
   assert.deepEqual(sortBookingsUpcomingFirst(rows,Date.parse('2026-10-12T00:00:00Z')).map(row=>row.id),['near','far','cancelled','past']);
@@ -13,7 +13,9 @@ test('customer booking ordering puts nearest upcoming first and retains recent h
 test('weekly opening range generates half-hours with an exclusive closing time', () => {
   assert.deepEqual(bookingDayHours('08:00','18:00'), DEFAULT_WEEKLY_BOOKING_HOURS['1']);
   assert.deepEqual(bookingDayHours('17:00','18:00'), {'17:00':'available','17:30':'available'});
-  for (const [from,to] of [['18:00','08:00'],['08:15','18:00'],['07:00','18:00'],['08:00','20:30']]) assert.throws(()=>bookingDayHours(from,to));
+  assert.deepEqual(bookingDayHours('22:00','23:30'), {'22:00':'available','22:30':'available','23:00':'available'});
+  assert.equal(Object.keys(bookingDayHours('08:00','23:30')).at(-1), '23:00');
+  for (const [from,to] of [['18:00','08:00'],['08:15','18:00'],['07:00','18:00'],['08:00','24:00'],['08:00','23:45'],['23:30','08:00']]) assert.throws(()=>bookingDayHours(from,to));
 });
 test('Bangkok tomorrow rolls over at local midnight; rolling two-month window exposes half-hour starts', () => {
   const slots = bookingSlots(now);
@@ -39,12 +41,14 @@ test('booking canonical IDs, strict schema, notes bounds and locale determine fi
   assert.equal(valid.notes, 'careful');
   assert.equal(valid.contactName, 'Nori');
   assert.equal(valid.contactInformation, 'LINE: nori-music');
+  assert.equal(valid.contactPhone, '081-234-5678');
   assert.equal(valid.locale, 'ja');
   assert.equal((await validateBooking({ ...body, locale: undefined }, now)).locale, 'en');
   assert.equal(valid.fingerprint, (await validateBooking({ ...body, notes: 'careful' }, now)).fingerprint);
   assert.notEqual(valid.fingerprint, (await validateBooking({ ...body, locale: 'th' }, now)).fingerprint);
   assert.notEqual(valid.fingerprint, (await validateBooking({ ...body, contactInformation: 'Phone 0812345678' }, now)).fingerprint);
-  for (const patch of [{ contactName: '' }, { contactName: 'x'.repeat(121) }, { contactInformation: '' }, { contactInformation: 'x'.repeat(501) }, { contactInformation: 'LINE:\u0000bad' }])
+  assert.notEqual(valid.fingerprint, (await validateBooking({ ...body, contactPhone: '0899999999' }, now)).fingerprint);
+  for (const patch of [{ contactPhone: undefined }, { contactPhone: '' }, { contactPhone: '12345' }, { contactPhone: 'call me' }, { contactPhone: '08123456789012345678901234567890' }, { contactPhone: 8123456789 }, { contactName: '' }, { contactName: 'x'.repeat(121) }, { contactInformation: '' }, { contactInformation: 'x'.repeat(501) }, { contactInformation: 'LINE:\u0000bad' }])
     await assert.rejects(validateBooking({ ...body, ...patch }, now));
   for (const patch of [{ requestKey: 'bad' }, { instrument: 'Alto' }, { instrument: ['alto'] }, { service: 'Basic' }, { instrument: 'bassoon', service: 'basic' }, { locale: 'xx' }, { notes: 'x'.repeat(2001) }, { customerId: key }, { email: 'attacker@example.test' }, { slot: '2026-10-12T03:00:00Z' }, { slot: '2026-10-18T03:00:00Z' }, { slot: '2027-01-12T03:00:00Z' }, { slot: '2026-10-13T19:00:00Z' }, { slot: '2026-10-13T03:00:01Z' }])
     await assert.rejects(validateBooking({ ...body, ...patch }, now));
@@ -117,7 +121,7 @@ test('booking contact details are projected only for the authorized admin calend
  const f=fixture();f.deps.calendarAvailability=async slots=>slots;
  f.deps.select=async <T>(_table:string,filters:Record<string,string>)=>filters.select?.includes('customer_snapshot')?[{id:key,start_at:body.slot,end_at:'2026-10-13T04:00:00.000Z',status:'confirmed',instrument:'alto',service:'basic',notes:'careful',customer_snapshot:{contactName:'Nori',contactInformation:'LINE: nori-music'}}] as T[]:filters.select==='start_at,end_at'?[{start_at:body.slot,end_at:'2026-10-13T04:00:00.000Z'}] as T[]:[];
  const publicResult=await bookingAvailability(f.deps);assert.equal('bookings' in publicResult,false);
- const admin=await bookingAvailability(f.deps,{includePast:true,includeAdminDetails:true});assert.deepEqual(admin.bookings?.[0],{id:key,startAt:body.slot,endAt:'2026-10-13T04:00:00.000Z',status:'confirmed',instrument:'alto',service:'basic',notes:'careful',contactName:'Nori',contactInformation:'LINE: nori-music'});
+ const admin=await bookingAvailability(f.deps,{includePast:true,includeAdminDetails:true});assert.deepEqual(admin.bookings?.[0],{id:key,startAt:body.slot,endAt:'2026-10-13T04:00:00.000Z',status:'confirmed',instrument:'alto',service:'basic',notes:'careful',contactName:'Nori',contactInformation:'LINE: nori-music',contactPhone:''});
 });
 test('admin calendar does not duplicate a booked slot when Supabase uses a UTC offset', async()=>{
  const f=fixture();f.deps.calendarAvailability=async slots=>slots;

@@ -24,7 +24,7 @@ export function sortBookingsUpcomingFirst<T extends BookingListItem>(bookings: r
   });
 }
 export function bookingDayHours(start: string, end: string): Record<string, 'available'> {
-  if (!/^(0[8-9]|1[0-9]):(00|30)$/.test(start) || !/^(?:(0[8-9]|1[0-9]):(00|30)|20:00)$/.test(end) || start >= end) throw Error('invalid_booking_hours');
+  if (!/^(0[8-9]|1[0-9]|2[0-3]):(00|30)$/.test(start) || !/^(0[8-9]|1[0-9]|2[0-3]):(00|30)$/.test(end) || start >= end) throw Error('invalid_booking_hours');
   const hours: Record<string, 'available'> = {};
   const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   for (let m = minutes(start); m < minutes(end); m += 30) hours[`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`] = 'available';
@@ -85,30 +85,34 @@ export function bookingSlots(now = Date.now(), weeklyHours: WeeklyBookingHours =
 export function bookingUuid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+export function validBookingPhone(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9+()./ -]{6,30}$/.test(value.trim()) && (value.match(/[0-9]/g)?.length ?? 0) >= 6;
+}
 export function isCustomRepairService(service: unknown): service is `custom-${string}` {
   return typeof service === 'string' && service.startsWith('custom-') && service === service.toLowerCase() && bookingUuid(service.slice(7));
 }
 export async function validateBooking(body: Record<string, unknown>, now = Date.now(), options: { checkWindow?: boolean } = {}) {
   const { requestKey, slot, instrument, service } = body;
-  const { contactName, contactInformation } = body;
+  const { contactName, contactInformation, contactPhone } = body;
   const locale = body.locale === undefined ? 'en' : body.locale;
   const notes = body.notes === undefined ? '' : body.notes;
   const unsafeControl = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
-  if (Object.keys(body).some(k => !['requestKey', 'slot', 'instrument', 'service', 'contactName', 'contactInformation', 'notes', 'locale'].includes(k)) ||
+  if (Object.keys(body).some(k => !['requestKey', 'slot', 'instrument', 'service', 'contactName', 'contactInformation', 'contactPhone', 'notes', 'locale'].includes(k)) ||
     !bookingUuid(requestKey) || typeof slot !== 'string' || typeof instrument !== 'string' ||
     !(instruments as readonly string[]).includes(instrument) || typeof service !== 'string' ||
     (!(services as readonly string[]).includes(service) && !isCustomRepairService(service)) || instrument === 'bassoon' && service === 'basic' ||
     typeof locale !== 'string' || !['en', 'ja', 'zh-CN', 'th'].includes(locale) ||
     typeof contactName !== 'string' || !contactName.trim() || contactName.trim().length > 120 || unsafeControl.test(contactName) ||
     typeof contactInformation !== 'string' || !contactInformation.trim() || contactInformation.trim().length > 500 || unsafeControl.test(contactInformation) ||
+    !validBookingPhone(contactPhone) ||
     typeof notes !== 'string' || notes.length > 2000 || unsafeControl.test(notes)) throw Error('invalid_booking');
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(slot) || !Number.isFinite(Date.parse(slot))) throw Error('invalid_booking_slot');
   const startAt = new Date(slot).toISOString();
   if (startAt.slice(0, 19) !== slot.slice(0, 19)) throw Error('invalid_booking_slot');
   const endAt = new Date(Date.parse(slot) + 3600000).toISOString();
   if (options.checkWindow !== false && !bookingSlots(now).some(s => s.startAt === startAt)) throw Error('invalid_booking_slot');
-  const normalized = { requestKey: requestKey.toLowerCase(), startAt, endAt, instrument, service, contactName: contactName.trim(), contactInformation: contactInformation.trim(), notes: notes.trim(), locale: locale as Locale };
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(['booking-v2', startAt, endAt, instrument, service, normalized.contactName, normalized.contactInformation, normalized.notes, locale])));
+  const normalized = { requestKey: requestKey.toLowerCase(), startAt, endAt, instrument, service, contactName: contactName.trim(), contactInformation: contactInformation.trim(), contactPhone: (contactPhone as string).trim(), notes: notes.trim(), locale: locale as Locale };
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(['booking-v2', startAt, endAt, instrument, service, normalized.contactName, normalized.contactInformation, normalized.contactPhone, normalized.notes, locale])));
   const fingerprint = [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
   return { ...normalized, fingerprint };
 }

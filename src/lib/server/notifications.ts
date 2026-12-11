@@ -131,7 +131,7 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   : booking ? seller ? c.sellerBooking : c.booking : seller ? c.sellerOrder : c.order;
  let content: string;
  if (booking) {
-  const customer = payload.customer as { name?: string; email?: string; contactName?:string; contactInformation?:string; accountEmail?:string; repairServiceName?:string } | undefined;
+  const customer = payload.customer as { name?: string; email?: string; contactName?:string; contactInformation?:string; contactPhone?:string; accountEmail?:string; repairServiceName?:string } | undefined;
   const at = new Date(String(payload.startAt));
   if (!Number.isFinite(at.getTime())) throw Error('invalid_notification_payload');
   const instrument = instrumentNames[locale][['soprano','alto','tenor','baritone','bassoon','other'].indexOf(String(payload.instrument))] ?? payload.instrument;
@@ -145,8 +145,8 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   }
   if (event === 'cancelled' && payload.cancelledBy === 'admin') content += '<p>' + escape(change!.reason) + ': ' + escape(payload.cancellationReason) + '</p>';
   if (seller) {
-   const labels={en:{name:'Customer name',account:'Account email',missing:'Not provided'},th:{name:'ชื่อลูกค้า',account:'อีเมลบัญชี',missing:'ไม่ได้ระบุช่องทางติดต่อ'},ja:{name:'お客様名',account:'アカウントのメール',missing:'連絡先未記入'},'zh-CN':{name:'客户姓名',account:'账户邮箱',missing:'未提供联系方式'}}[locale];
-   content+='<p>'+escape(labels.name)+': '+escape(customer?.contactName||customer?.name)+'</p><p>'+escape(c.contact)+': '+escape(customer?.contactInformation?.trim()||labels.missing)+'</p>';
+   const labels={en:{name:'Customer name',phone:'Phone',account:'Account email',missing:'Not provided'},th:{name:'ชื่อลูกค้า',phone:'เบอร์โทรศัพท์',account:'อีเมลบัญชี',missing:'ไม่ได้ระบุช่องทางติดต่อ'},ja:{name:'お客様名',phone:'電話番号',account:'アカウントのメール',missing:'連絡先未記入'},'zh-CN':{name:'客户姓名',phone:'电话号码',account:'账户邮箱',missing:'未提供联系方式'}}[locale];
+   content+='<p>'+escape(labels.name)+': '+escape(customer?.contactName||customer?.name)+'</p><p>'+escape(c.contact)+': '+escape(customer?.contactInformation?.trim()||labels.missing)+'</p><p>'+escape(labels.phone)+': '+escape(customer?.contactPhone?.trim()||labels.missing)+'</p>';
    const accountEmail=customer?.accountEmail||customer?.email;
    if(accountEmail)content+='<p>'+escape(labels.account)+': '+escape(accountEmail)+'</p>';
   }
