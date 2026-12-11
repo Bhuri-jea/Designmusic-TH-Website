@@ -106,3 +106,24 @@ export function hasValidShippingPricePrecision(amount: number): boolean {
   const scaled = amount * 100;
   return Number.isFinite(amount) && Math.abs(scaled - Math.round(scaled)) <= 0.000001;
 }
+
+/**
+ * Reads a pasted rate table (for example copied from Excel). Each line is "weight limit in kg" then
+ * "price in THB", separated by a tab, comma, semicolon or spaces. Header and unreadable lines are skipped.
+ */
+export function parseShippingRateTable(text: string): { rows: { maxGrams: number; thb: string }[]; skipped: number } {
+  const byGrams = new Map<number, string>();
+  let skipped = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/\b(kg|thb)\b|฿/gi, ' ').trim();
+    if (!line) continue;
+    const parts = (line.includes('\t') ? line.split('\t') : line.split(/[,;\s]+/)).map(part => part.trim()).filter(Boolean);
+    const weight = Number(parts[0]?.replace(/kg$/i, '').trim());
+    const price = Number((parts[1] ?? '').replace(/[,฿]|thb$/gi, '').trim());
+    const grams = Math.round(weight * 1000);
+    if (parts.length < 2 || !Number.isFinite(weight) || !Number.isInteger(grams) || grams < 100 || grams > 30000
+      || !Number.isFinite(price) || price <= 0 || !hasValidShippingPricePrecision(price)) { skipped += 1; continue; }
+    byGrams.set(grams, String(price));
+  }
+  return { rows: [...byGrams].sort((a, b) => a[0] - b[0]).map(([maxGrams, thb]) => ({ maxGrams, thb })), skipped };
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { hasValidShippingPricePrecision, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
+  import { hasValidShippingPricePrecision, parseShippingRateTable, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
   import { adminText, type AdminLocale } from '../../lib/admin-ui-i18n';
   import AdminRateRows from './AdminRateRows.svelte';
   import { withThailand } from '../../lib/shipping-countries';
@@ -70,6 +70,14 @@
     rates = { ...rates, [key]: [...(rates[key] ?? []), row].sort((a, b) => a.maxGrams - b.maxGrams) };
     status = t('bandAdded');
   }
+  let pasteText = $state<Record<string, string>>({});
+  function importTable(key: string) {
+    const { rows, skipped } = parseShippingRateTable(pasteText[key] ?? '');
+    if (!rows.length) { status = t('pasteNone'); return; }
+    rates = { ...rates, [key]: rows.map(row => ({ key: `${key}:new-${++bandNo}`, maxGrams: row.maxGrams, thb: row.thb })) };
+    pasteText = { ...pasteText, [key]: '' };
+    status = t('pasteDone') + (skipped ? ` (${skipped} ${t('pasteSkipped')})` : '');
+  }
   function removeBand(key: string, index: number) {
     rates = { ...rates, [key]: rates[key].filter((_, rowIndex) => rowIndex !== index) };
   }
@@ -134,6 +142,7 @@
         <label>{t('priceTHB')}<input class="input mt-1 w-full" type="text" inputmode="decimal" bind:value={domesticPrice}/></label>
         <button class="btn sm:col-span-2" type="button" onclick={() => { addBand(dKey, domesticWeight, domesticPrice); domesticPrice = ''; domesticWeight = ''; }}>{t('addBand')}</button>
       </div>
+      <details class="rounded-xl border border-white/10 p-3"><summary class="cursor-pointer text-sm font-medium">{t('pasteTable')}</summary><p class="mt-2 text-sm text-neutral-400">{t('pasteHint')}</p><textarea class="input mt-2 w-full" rows="6" spellcheck="false" bind:value={pasteText[dKey]}></textarea><button class="btn mt-2 w-full" type="button" onclick={() => importTable(dKey)}>{t('pasteApply')}</button></details>
     </section>
     <section class="min-w-0 space-y-4" aria-labelledby="international-rates">
       <h2 id="international-rates" class="font-serif text-2xl">{t('international')}</h2>
@@ -147,6 +156,7 @@
         <label>{t('priceTHB')}<input class="input mt-1 w-full" type="text" inputmode="decimal" bind:value={intlPrice}/></label>
         <button class="btn sm:col-span-2" type="button" onclick={() => { addBand(iKey, intlWeight, intlPrice); intlPrice = ''; intlWeight = ''; }}>{t('addBand')}</button>
       </div>
+      <details class="rounded-xl border border-white/10 p-3"><summary class="cursor-pointer text-sm font-medium">{t('pasteTable')}</summary><p class="mt-2 text-sm text-neutral-400">{t('pasteHint')}</p><textarea class="input mt-2 w-full" rows="6" spellcheck="false" bind:value={pasteText[iKey]}></textarea><button class="btn mt-2 w-full" type="button" onclick={() => importTable(iKey)}>{t('pasteApply')}</button></details>
     </section>
   </div>
   <div class="flex flex-wrap items-center justify-between gap-4" style="position:sticky;bottom:0;z-index:20;margin-top:1.5rem;padding:.75rem 1rem;border-top:1px solid #c9ccd3;background:rgba(245,245,247,.97);backdrop-filter:blur(4px)">

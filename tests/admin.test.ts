@@ -81,3 +81,12 @@ test('serialized shipment race reported by redacted Supabase conflict maps to 40
  const response=await f.handler.shipmentHold(new Request('https://shop.test/api/admin/shipment-hold',{method:'POST',headers:{origin:'https://shop.test','Content-Type':'application/json'},body:JSON.stringify({orderId:id,hold:true,reason:'Customer refund review'})}));
  assert.equal(response.status,409);assert.deepEqual(await response.json(),{error:'shipment_changed'});
 });
+
+test('pasted shipping rate tables accept Excel tabs, commas and spaces and skip bad lines', async () => {
+  const { parseShippingRateTable } = await import('../src/lib/admin-drafts.ts');
+  const result = parseShippingRateTable('Weight\tPrice\n0.5\t1,250\n1.0\t120.50\n1.5, 150\n2 kg 200\n0\t100\nabc\t5\n1.0\t130');
+  assert.deepEqual(result.rows, [
+    { maxGrams: 500, thb: '1250' }, { maxGrams: 1000, thb: '130' }, { maxGrams: 1500, thb: '150' }, { maxGrams: 2000, thb: '200' },
+  ]);
+  assert.equal(result.skipped, 3);
+});
