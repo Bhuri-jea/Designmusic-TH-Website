@@ -38,7 +38,9 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     const isConstraintConflict = code?.startsWith('23') === true;
     throw new SupabaseRequestError(response.status === 409 || isConstraintConflict ? 409 : 502, code);
   }
-  return response.json() as Promise<T>;
+  // Functions that return void (for example the delete helpers) answer with an empty body.
+  const text = await response.text();
+  return (text.trim() ? JSON.parse(text) : undefined) as T;
 }
 
 export async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
