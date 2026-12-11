@@ -33,11 +33,12 @@
    sku_in_use:['This SKU has orders or reservations, so it cannot be deleted. Archive it instead.','SKU นี้มีออเดอร์หรือการจองแล้ว จึงลบไม่ได้ ให้เก็บถาวรแทน'],
    last_active_sku:['A published product needs at least one active SKU. Add another SKU or unpublish the product first.','สินค้าที่เผยแพร่ต้องมี SKU ที่ใช้งานอย่างน้อย 1 รายการ เพิ่ม SKU อื่นหรือเลิกเผยแพร่สินค้าก่อน'],
    database_conflict:['This page address, SKU or category name is already in use.','ที่อยู่หน้า รหัส SKU หรือชื่อหมวดหมู่นี้ถูกใช้แล้ว'],
-   service_unavailable:['Seller tools are temporarily unavailable. Your edits are preserved.','เครื่องมือผู้ขายไม่พร้อมใช้งานชั่วคราว การแก้ไขยังอยู่']
+   service_unavailable:[`Seller tools are temporarily unavailable. Your edits are preserved.${lastDiagnostic?` (code: ${lastDiagnostic})`:''}`,`เครื่องมือผู้ขายไม่พร้อมใช้งานชั่วคราว การแก้ไขยังอยู่${lastDiagnostic?` (รหัส: ${lastDiagnostic})`:''}`]
   };
   const word=words[code];return word?say(...word):say('Could not save. Your edits are preserved.','บันทึกไม่สำเร็จ การแก้ไขยังอยู่');
  }
- async function readResponse(response:Response){const data=await response.json();if(!response.ok)throw Error(data.error??'service_unavailable');return data;}
+ let lastDiagnostic='';
+ async function readResponse(response:Response){const data=await response.json();lastDiagnostic=data.dbCode??data.kind??'';if(!response.ok)throw Error(data.error??'service_unavailable');return data;}
  function acceptProduct(product:any){
   product.presentation??={optionStyles:{},reviews:[]};product.presentation.optionStyles??={};product.presentation.reviews??=[];
   product.presentation.layout??=DEFAULT_PRODUCT_LAYOUT.map(row=>[...row]);
