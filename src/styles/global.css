@@ -79,6 +79,7 @@
   /* Small text is 15% larger site-wide (text-xs 15.2px, text-sm 17px). */
   --text-xs: 0.95rem;
   --text-sm: 1.0625rem;
+  --text-base: 1.125rem;
 }
 
 @layer base {
@@ -91,6 +92,8 @@
   body {
     background-color: #171a1b;
     color: #f1eee4;
+    /* Body text 18px (was 16px) so every page reads larger, including Thai. */
+    font-size: 1.125rem;
   }
   h1, h2, h3, h4, h5, h6, .font-serif {
     font-family: var(--font-serif);
