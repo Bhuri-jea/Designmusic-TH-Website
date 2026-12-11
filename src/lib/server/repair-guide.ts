@@ -12,11 +12,11 @@ const defaults = defaultRepairGuide();
 
 function parseEntry(value: unknown): RepairGuideEntry | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)
-    || Object.keys(value).some(key => !['details','instrument','referencePriceThb','service','version','names','visible'].includes(key))) return null;
-  const { instrument, service, referencePriceThb, version, details, names, visible } = value as Record<string, unknown>;
+    || Object.keys(value).some(key => !['details','instrument','referencePriceThb','service','version','names','visible','deleted'].includes(key))) return null;
+  const { instrument, service, referencePriceThb, version, details, names, visible, deleted } = value as Record<string, unknown>;
   const pair = defaults.find(row => row.instrument === instrument && row.service === service);
   const customInstrument = isCustomRepairService(service) && REPAIR_INSTRUMENTS.find(id => id === instrument);
-  if ((!pair && !customInstrument) || (visible !== undefined && typeof visible !== 'boolean') || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0
+  if ((!pair && !customInstrument) || (visible !== undefined && typeof visible !== 'boolean') || (deleted !== undefined && typeof deleted !== 'boolean') || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0
     || (referencePriceThb !== null && (typeof referencePriceThb !== 'number' || !Number.isInteger(referencePriceThb)
       || referencePriceThb < 1 || referencePriceThb > REPAIR_MAX_PRICE_THB))
     || !details || typeof details !== 'object' || Array.isArray(details)) return null;
@@ -39,16 +39,23 @@ function parseEntry(value: unknown): RepairGuideEntry | null {
   return { instrument: pair?.instrument ?? customInstrument as RepairGuideEntry['instrument'],
     service: pair?.service ?? service as RepairGuideEntry['service'], version, referencePriceThb, details: clean,
     ...(names === undefined ? {} : { names: cleanNames }), ...(visible === undefined ? {} : { visible }),
+    ...(deleted === undefined ? {} : { deleted }),
   };
 }
 
 async function readRows() {
   const columns = 'instrument,service,referencePriceThb:reference_price_thb,details,version';
+  const missing = (error: unknown) => !(error instanceof SupabaseRequestError) || !['42703', 'PGRST204'].includes(error.databaseCode ?? '');
+  try {
+    return await select<unknown>('repair_guide', { select: columns + ',names,visible,deleted', order: 'service.asc', limit: '1000' });
+  } catch (error) {
+    // A code-first deploy can still display existing estimates until the schema is updated.
+    if (missing(error)) throw error;
+  }
   try {
     return await select<unknown>('repair_guide', { select: columns + ',names,visible', order: 'service.asc', limit: '1000' });
   } catch (error) {
-    // A code-first deploy can still display existing estimates until the schema is updated.
-    if (!(error instanceof SupabaseRequestError) || !['42703', 'PGRST204'].includes(error.databaseCode ?? '')) throw error;
+    if (missing(error)) throw error;
     return select<unknown>('repair_guide', { select: columns });
   }
 }
@@ -65,7 +72,7 @@ export async function loadRepairGuide(read: () => Promise<unknown[]> = readRows)
       entries[index] = entry;
     }
   }
-  return entries;
+  return entries.filter(entry => !entry.deleted);
 }
 
 function saveEntry(entry: RepairGuideEntry) {
@@ -111,7 +118,7 @@ export function createRepairGuideHandlers(deps?: Dependencies) {
       try {
         await requireAdmin(request, deps);
         const entry = parseEntry(await readSameOriginJson(request, 50_000));
-        if (!entry || !isCustomRepairService(entry.service) || entry.version < 1) throw new HttpError(400, 'invalid_repair_guide');
+        if (!entry || (isCustomRepairService(entry.service) && entry.version < 1)) throw new HttpError(400, 'invalid_repair_guide');
         if (await (deps?.remove ?? removeEntry)(entry) === 0) throw new HttpError(409, 'repair_guide_changed');
         return jsonResponse({ ok: true });
       } catch (error) { return errorResponse(error); }

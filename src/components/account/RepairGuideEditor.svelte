@@ -132,7 +132,7 @@
     if (response.ok && Array.isArray(data.entries)) entries = data.entries;
   }
   async function deleteRow(row: Entry) {
-    if (busy || toggling || !isCustomRepairService(row.service)) return;
+    if (busy || toggling) return;
     const label = `${t(`booking.${row.instrument}`)} · ${serviceName(row)}`;
     if (isSelected(row) && dirty) {
       listStatus = say(
@@ -543,17 +543,15 @@
                   >
                     {say("Edit", "แก้ไข")}
                   </button>
-                  {#if isCustomRepairService(row.service)}
-                    <button
-                      type="button"
-                      class="repair-guide-secondary"
-                      aria-label={say(`Delete ${label}`, `ลบ ${label}`)}
-                      disabled={busy || Boolean(toggling)}
-                      onclick={() => deleteRow(row)}
-                    >
-                      {say("Delete", "ลบ")}
-                    </button>
-                  {/if}
+                  <button
+                    type="button"
+                    class="repair-guide-secondary"
+                    aria-label={say(`Delete ${label}`, `ลบ ${label}`)}
+                    disabled={busy || Boolean(toggling)}
+                    onclick={() => deleteRow(row)}
+                  >
+                    {say("Delete", "ลบ")}
+                  </button>
                 </td>
               </tr>
             {:else}
