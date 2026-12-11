@@ -76,9 +76,9 @@
   --color-secondary: #a7afb0;
   --color-accent: #c2aa6a;
   --color-brand: #4f7487;
-  /* Small text is 15% larger site-wide (text-xs 12px -> 13.8px, text-sm 14px -> 16.1px). */
-  --text-xs: 0.8625rem;
-  --text-sm: 1.00625rem;
+  /* Small text is 15% larger site-wide (text-xs 15.2px, text-sm 17px). */
+  --text-xs: 0.95rem;
+  --text-sm: 1.0625rem;
 }
 
 @layer base {

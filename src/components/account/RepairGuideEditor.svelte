@@ -774,7 +774,7 @@
     margin: 0;
   }
   .repair-guide-eyebrow {
-    font-size: 0.8625rem;
+    font-size: 1rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--admin-accent, #0066cc);
@@ -834,7 +834,7 @@
   }
   .repair-guide-current span,
   .repair-guide-help {
-    font-size: 0.92rem;
+    font-size: 1rem;
     color: var(--admin-muted, #616169);
     font-weight: 400;
   }
@@ -872,7 +872,7 @@
     margin-top: 0.25rem;
   }
   .repair-guide-price-error {
-    font-size: 0.943rem;
+    font-size: 1rem;
     font-weight: 400;
     color: var(--admin-danger, #a32727);
   }
@@ -896,7 +896,7 @@
     line-height: 1.5;
   }
   .repair-guide-language-heading > span {
-    font-size: 0.8625rem;
+    font-size: 1rem;
     white-space: nowrap;
     color: var(--admin-muted, #616169);
   }
@@ -926,7 +926,7 @@
   }
   .repair-guide-preview > span {
     display: block;
-    font-size: 0.828rem;
+    font-size: 1rem;
     color: var(--admin-muted, #616169);
     margin-bottom: 0.4rem;
   }
@@ -1056,7 +1056,7 @@
   }
   .repair-guide-table th {
     text-align: left;
-    font-size: 0.8625rem;
+    font-size: 1rem;
     font-weight: 600;
     color: var(--admin-muted, #616169);
     background: var(--admin-bg, #f5f5f7);
@@ -1245,7 +1245,7 @@
     }
     .repair-guide-table td[data-label]::before {
       content: attr(data-label);
-      font-size: 0.92rem;
+      font-size: 1rem;
       color: var(--admin-muted, #616169);
     }
     .repair-guide-table .repair-guide-num {

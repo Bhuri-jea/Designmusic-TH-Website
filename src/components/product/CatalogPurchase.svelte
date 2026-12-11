@@ -94,7 +94,7 @@
  .catalog-purchase,fieldset{min-width:0}.product-price{padding-top:.6rem;font-size:1.9rem;line-height:1.2}.availability{font-weight:600;color:#2d4a39}.availability.unavailable{color:#8d3434}
  .option-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.7rem}
  .option-choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;min-width:0;text-align:left;overflow-wrap:anywhere}
- .option-label{display:flex;justify-content:space-between;gap:.55rem;width:100%;font-weight:600;font-size:.98rem;line-height:1.4}
+ .option-label{display:flex;justify-content:space-between;gap:.55rem;width:100%;font-weight:600;font-size:1rem;line-height:1.4}
  .option-explanation{display:block;font-size:1rem;line-height:1.55;color:#3d373a;font-weight:500}
  .option-select{width:100%;min-height:46px;border:1px solid #92877f;border-radius:.5rem;padding:.65rem;background:#faf7f0;color:#2b252a;font:inherit}
  .radio-list{display:grid;gap:.6rem}.radio-choice{display:flex;align-items:center;gap:.75rem;min-height:46px;padding:.75rem .95rem;border:1px solid #92877f;border-radius:.6rem;cursor:pointer}.radio-choice:has(input:checked){background:#e9dfcc;border-color:#56424f}.radio-choice input{width:1.1rem;height:1.1rem;accent-color:#56424f;flex-shrink:0}.radio-choice>span{min-width:0;overflow-wrap:anywhere}
@@ -113,7 +113,7 @@
  .reservation-action{display:inline-flex;align-items:center;justify-content:center;gap:.7rem;align-self:flex-end;min-height:46px;padding:.65rem 1.15rem;border:1px solid #30242d;border-radius:.5rem;background:#30242d;color:#f5f1e8;font-weight:600;text-decoration:none}
  .reservation-action:hover{background:#44333f}
  .shop-contact-list{display:grid;gap:.3rem;list-style:none;padding:0;margin:1.1rem 0 0}
- .shop-contact-list a{display:flex;align-items:center;gap:.75rem;min-height:42px;color:#3d3640;font-weight:500;text-decoration:none;font-size:.98rem;line-height:1.5}
+ .shop-contact-list a{display:flex;align-items:center;gap:.75rem;min-height:42px;color:#3d3640;font-weight:500;text-decoration:none;font-size:1rem;line-height:1.5}
  .shop-contact-list a:hover span{text-decoration:underline;text-underline-offset:3px}
  .shop-contact-list a span{min-width:0;overflow-wrap:anywhere}
  .shop-contact-list :global(svg){flex-shrink:0}
