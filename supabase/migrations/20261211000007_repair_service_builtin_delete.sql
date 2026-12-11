@@ -34,6 +34,9 @@ $$;
 revoke all on function public.admin_delete_repair_service(text,text,bigint) from public,anon,authenticated;
 grant execute on function public.admin_delete_repair_service(text,text,bigint) to service_role;
 
+-- Deleting custom services needs the delete privilege that the table never granted.
+grant delete on public.repair_guide to service_role;
+
 notify pgrst, 'reload schema';
 
 commit;
