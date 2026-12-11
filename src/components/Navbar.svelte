@@ -341,7 +341,6 @@
           <span class="font-light tracking-widest uppercase text-neutral-400">{t('cart.total')}</span>
           <span class="font-serif text-white">{formatPrice(shippingQuote?.total??cart.total,lang as Locale)}</span>
         </div>
-        <p class="mb-4 text-sm text-amber-100/90" role="note">{t('cartStockRisk')}</p>
         {#if shippingStatus!=='shipping_contact_required'}<button class="btn btn-primary w-full disabled:opacity-50 tracking-widest uppercase text-sm font-medium py-4" onclick={handleCheckout} disabled={isCheckingOut || !cart.storageAvailable || !shippingQuote || !!shippingStatus || (international&&(!savedAddressMatches||addressDirty))}>
           {#if isCheckingOut}
             {t('cart.processing')}
