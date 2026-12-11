@@ -93,9 +93,8 @@
   if(busy)return;
   if(!sku.id){selected.skus=selected.skus.filter((row:any)=>row!==sku);return;}
   if(!confirm(say('Delete this SKU permanently? This cannot be undone.','ลบ SKU นี้ถาวรหรือไม่ ย้อนกลับไม่ได้')))return;
-  if(dirty&&!(await save()))return;
   busy=true;message='';
-  try{const data=await readResponse(await fetch(`/api/admin/catalog/${selected.id}/skus/${sku.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:'{}'}));acceptProduct(data.product);message=say('SKU deleted.','ลบ SKU แล้ว');await refreshList();}
+  try{await readResponse(await fetch(`/api/admin/catalog/${selected.id}/skus/${sku.id}`,{method:'DELETE',headers:{'Content-Type':'application/json'},body:'{}'}));const removed=sku.id;selected.skus=selected.skus.filter((row:any)=>row.id!==removed);const base=JSON.parse(lastSaved);base.skus=(base.skus??[]).filter((row:any)=>row.id!==removed);lastSaved=JSON.stringify(base);message=say('SKU deleted.','ลบ SKU แล้ว');await refreshList();}
   catch(error){message=friendlyError((error as Error).message);}finally{busy=false;}
  }
  function addSku(){selected.skus=[...selected.skus,{sku:'',optionValueCodes:[],onHand:0,reserved:0,usd:null,jpy:null,thb:null,weightKg:null,salesMode:'checkout',lifecycle:'active'}];}
