@@ -4,7 +4,7 @@ export type CartInput = { productId: string; variant?: string; options?: Record<
 export type CatalogLine = { sku: string; productId: string; variant: string; options: Record<string, string>; quantity: number; name: string; unitAmount: number };
 export type CartQuote = { currency: Currency; lines: CatalogLine[]; totalAmount: number; fingerprint: string };
 export type CatalogPrices = Record<string, Partial<Record<Currency, number>>>;
-export type TrustedCatalogSku={sku:string;productSlug:string;optionCodes:string[];name:string;salesMode:'checkout'|'reservation_only';productLifecycle:'draft'|'published'|'archived';skuLifecycle:'active'|'archived';prices:Partial<Record<Currency,number>>};
+export type TrustedCatalogSku={sku:string;productSlug:string;optionCodes:string[];name:string;salesMode:'checkout'|'reservation_only'|'online_inquiry';productLifecycle:'draft'|'published'|'archived';skuLifecycle:'active'|'archived';prices:Partial<Record<Currency,number>>};
 
 const currencyByLocale: Record<Locale, Currency> = { en: 'usd', 'zh-CN': 'usd', ja: 'jpy', th: 'thb' };
 const plugs = {
