@@ -168,7 +168,7 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
       </div>
     </div>
     {otherServices.length > 0 && <section class="mt-24">
-      <h2 class="font-serif text-4xl mb-8 text-center">เครื่องดนตรีอื่น</h2>
+      <h2 class="font-serif text-4xl mb-8 text-center">เครื่องดนตรีอื่นๆ</h2>
       <div class="flex flex-wrap justify-center gap-8">
         {otherServices.map(entry => <div class="w-full md:w-[calc((100%-4rem)/3)]"><CustomRepairCard {entry} lang="th" group="other" {canEdit} /></div>)}
       </div>
