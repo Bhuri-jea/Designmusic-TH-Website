@@ -681,8 +681,8 @@
           class="repair-guide-help"
         >
           {say(
-            "Blank means inspect for a quote. Otherwise use whole baht from 1 to 10,000,000.",
-            "เว้นว่างเพื่อประเมินราคา หรือระบุจำนวนบาทเต็มตั้งแต่ 1 ถึง 10,000,000",
+            "Blank means inspect for a quote.",
+            "เว้นว่างเพื่อประเมินราคา",
           )}
         </span><input
           type="number"
