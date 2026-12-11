@@ -10,7 +10,7 @@ export const defaultLang = 'en';
 export const ui = {
   en: {
     'product.shakuhachi.balanceIncluded': 'Every Shakuhachi includes a Balance mouthpiece.',
-    'product.tone.small-kit': 'Small',
+    'product.tone.small-kit': 'Standard',
     'product.tone.large-kit': 'Large',
     'product.shakuhachi.extraMouthpieces': 'Explore more tones with an extra Modern (M1) or Traditional (T1) mouthpiece, sold separately. Add it to the same cart as your Shakuhachi for combined shipping.',
     'product.shakuhachi.shopMouthpieces': 'Choose an extra mouthpiece for your order',
@@ -289,8 +289,8 @@ export const ui = {
 
   ja: {
     'product.shakuhachi.balanceIncluded': '尺八にはバランスマウスピースが標準で付属します。',
-    'product.tone.small-kit': 'Small（小）',
-    'product.tone.large-kit': 'Large（大）',
+    'product.tone.small-kit': 'Standard（標準）',
+    'product.tone.large-kit': 'Large（ラージ）',
     'product.shakuhachi.extraMouthpieces': '別売りのモダン（M1）やトラディショナル（T1）マウスピースで、音色の幅を広げませんか。尺八と同じカートに追加すると、まとめて発送できます。',
     'product.shakuhachi.shopMouthpieces': '一緒に注文するマウスピースを選ぶ',
     'product.shakuhachi.instrumentSeparate': 'Shakuhachi S-1/D用。本体は別売りです。本体もご注文の場合は、同じカートに追加するとまとめて発送できます。',
@@ -570,7 +570,7 @@ export const ui = {
 
   'zh-CN': {
     'product.shakuhachi.balanceIncluded': '每支尺八均标配平衡型吹口。',
-    'product.tone.small-kit': 'Small（小）',
+    'product.tone.small-kit': 'Standard（标准）',
     'product.tone.large-kit': 'Large（大）',
     'product.shakuhachi.extraMouthpieces': '加购单独销售的现代型（M1）或传统型（T1）吹口，探索更多音色。与尺八加入同一购物车，即可合并发货。',
     'product.shakuhachi.shopMouthpieces': '为订单加选一个吹口',
@@ -855,7 +855,7 @@ export const ui = {
 
   th: {
     'product.shakuhachi.balanceIncluded': 'ชากุฮาจิทุกชิ้นมาพร้อมปากเป่าแบบ Balance เป็นมาตรฐาน',
-    'product.tone.small-kit': 'Small (ขนาดเล็ก)',
+    'product.tone.small-kit': 'Standard (มาตรฐาน)',
     'product.tone.large-kit': 'Large (ขนาดใหญ่)',
     'product.shakuhachi.extraMouthpieces': 'เพิ่มสีสันให้เสียงด้วยปากเป่าเสริม Modern (M1) หรือ Traditional (T1) ซึ่งจำหน่ายแยกต่างหาก เพิ่มในตะกร้าเดียวกับชากุฮาจิเพื่อจัดส่งรวมกันในออเดอร์เดียว',
     'product.shakuhachi.shopMouthpieces': 'เลือกปากเป่าเสริมเพิ่มในออเดอร์',
