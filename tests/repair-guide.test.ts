@@ -88,3 +88,31 @@ test('custom repair entries keep a stable service identity and editable visibili
   assert.equal(entries.find(e => e.instrument === 'tenor' && e.service === 'standard')?.visible, false);
   assert.deepEqual(entries.find(e => e.service === custom.service)?.names, custom.names);
 });
+
+test('repair guide deletes custom services only, with version check and admin access', async () => {
+  const customId = 'custom-7a1e0001-0000-4000-8000-000000000001';
+  const custom: RepairGuideEntry = {
+    instrument: 'alto', service: customId as RepairGuideEntry['service'], details: {}, referencePriceThb: 1000,
+    version: 2, names: { th: 'เปลี่ยนก็อกคอ' },
+  };
+  const removed: RepairGuideEntry[] = [];
+  const make = (subject = 'seller', result = 1) => createRepairGuideHandlers({
+    getSession: async () => subject ? { googleSubject: subject } : null,
+    subjects: () => ['seller'],
+    load: async () => defaultRepairGuide(),
+    save: async () => 0,
+    remove: async value => { removed.push(value); return result; },
+  });
+  const del = (body: unknown) => new Request(url, {
+    method: 'DELETE', headers: { origin: 'https://shop.test', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal((await make('').delete(del(custom))).status, 401);
+  assert.equal((await make('customer').delete(del(custom))).status, 403);
+  assert.equal((await make().delete(del({ ...entry, version: 1 }))).status, 400, 'built-in services cannot be deleted');
+  assert.equal((await make().delete(del({ ...custom, version: 0 }))).status, 400);
+  assert.equal(removed.length, 0);
+  assert.equal((await make('seller', 0).delete(del(custom))).status, 409, 'stale version is rejected');
+  const ok = await make().delete(del(custom));
+  assert.equal(ok.status, 200);
+  assert.equal(removed.at(-1)?.service, customId);
+});

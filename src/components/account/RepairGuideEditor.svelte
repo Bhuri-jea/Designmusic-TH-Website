@@ -74,7 +74,7 @@
     return index === -1 ? serviceOrder.length : index;
   };
   const rowKey = (row: Entry) => `${row.instrument}/${row.service}`;
-  let filter = $state<"all" | "hidden" | Instrument>("all"),
+  let filter = $state<"all" | "hidden" | "visible" | Instrument>("all"),
     toggling = $state(""),
     listStatus = $state(""),
     listStatusKind = $state<"success" | "error">("success");
@@ -85,7 +85,9 @@
           ? true
           : filter === "hidden"
             ? row.visible === false
-            : row.instrument === filter,
+            : filter === "visible"
+              ? row.visible !== false
+              : row.instrument === filter,
       )
       .sort(
         (a, b) =>
@@ -128,6 +130,64 @@
     });
     const data = await response.json();
     if (response.ok && Array.isArray(data.entries)) entries = data.entries;
+  }
+  async function deleteRow(row: Entry) {
+    if (busy || toggling || !isCustomRepairService(row.service)) return;
+    const label = `${t(`booking.${row.instrument}`)} · ${serviceName(row)}`;
+    if (isSelected(row) && dirty) {
+      listStatus = say(
+        `Save or discard your edits to ${label} first.`,
+        `โปรดบันทึกหรือยกเลิกการแก้ไข ${label} ก่อน`,
+      );
+      listStatusKind = "error";
+      return;
+    }
+    if (
+      !confirm(
+        say(
+          `Delete ${label} permanently? This cannot be undone. To keep it but hide it, use the Customers switch instead.`,
+          `ลบ ${label} ถาวรหรือไม่ ย้อนกลับไม่ได้ หากแค่ไม่ต้องการให้ลูกค้าเห็น ให้ใช้สวิตช์ "ลูกค้า" แทน`,
+        ),
+      )
+    )
+      return;
+    toggling = rowKey(row);
+    listStatus = "";
+    try {
+      const response = await fetch("/api/admin/repair-guide", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(row),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 409) {
+        await refreshEntries();
+        listStatus = say(
+          `${label} was changed elsewhere. The list now shows the latest version; try again.`,
+          `${label} ถูกแก้ไขจากที่อื่น รายการแสดงข้อมูลล่าสุดแล้ว โปรดลองอีกครั้ง`,
+        );
+        listStatusKind = "error";
+        return;
+      }
+      if (!response.ok) throw Error(data.error || "delete_failed");
+      const wasSelected = isSelected(row);
+      entries = entries.filter((item) => rowKey(item) !== rowKey(row));
+      if (wasSelected) {
+        status = "";
+        conflict = false;
+        selectEntry();
+      }
+      listStatus = say(`${label} was deleted.`, `ลบ ${label} แล้ว`);
+      listStatusKind = "success";
+    } catch {
+      listStatus = say(
+        `Could not delete ${label}. Try again.`,
+        `ลบ ${label} ไม่สำเร็จ โปรดลองอีกครั้ง`,
+      );
+      listStatusKind = "error";
+    } finally {
+      toggling = "";
+    }
   }
   async function toggleVisible(row: Entry) {
     if (busy || toggling) return;
@@ -409,6 +469,7 @@
           disabled={!loaded}
         >
           <option value="all">{say("All instruments", "ทุกเครื่องดนตรี")}</option>
+          <option value="visible">{say("Visible only", "เฉพาะที่แสดง")}</option>
           <option value="hidden">{say("Hidden only", "เฉพาะที่ซ่อน")}</option>
           {#each instruments as id}<option value={id}>
               {t(`booking.${id}`)}
@@ -482,6 +543,17 @@
                   >
                     {say("Edit", "แก้ไข")}
                   </button>
+                  {#if isCustomRepairService(row.service)}
+                    <button
+                      type="button"
+                      class="repair-guide-secondary"
+                      aria-label={say(`Delete ${label}`, `ลบ ${label}`)}
+                      disabled={busy || Boolean(toggling)}
+                      onclick={() => deleteRow(row)}
+                    >
+                      {say("Delete", "ลบ")}
+                    </button>
+                  {/if}
                 </td>
               </tr>
             {:else}
