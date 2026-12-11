@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { hasValidShippingPricePrecision, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
+  import { hasValidShippingPricePrecision, parseShippingRateTable, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
   import { adminText, type AdminLocale } from '../../lib/admin-ui-i18n';
   import AdminRateRows from './AdminRateRows.svelte';
+  import { withThailand } from '../../lib/shipping-countries';
 
   type BandDraft = ShippingRateRowDraft;
   let { lang = 'en' } = $props<{ lang?: AdminLocale }>();
@@ -69,6 +70,14 @@
     rates = { ...rates, [key]: [...(rates[key] ?? []), row].sort((a, b) => a.maxGrams - b.maxGrams) };
     status = t('bandAdded');
   }
+  let pasteText = $state<Record<string, string>>({});
+  function importTable(key: string) {
+    const { rows, skipped } = parseShippingRateTable(pasteText[key] ?? '');
+    if (!rows.length) { status = t('pasteNone'); return; }
+    rates = { ...rates, [key]: rows.map(row => ({ key: `${key}:new-${++bandNo}`, maxGrams: row.maxGrams, thb: row.thb })) };
+    pasteText = { ...pasteText, [key]: '' };
+    status = t('pasteDone') + (skipped ? ` (${skipped} ${t('pasteSkipped')})` : '');
+  }
   function removeBand(key: string, index: number) {
     rates = { ...rates, [key]: rates[key].filter((_, rowIndex) => rowIndex !== index) };
   }
@@ -99,7 +108,7 @@
       }).sort((a, b) => a.maxGrams - b.maxGrams);
       if (bands.length) shippingRates[key] = bands;
     }
-    const enabled = settings.allowed_countries as string[];
+    const enabled = withThailand(settings.allowed_countries);
     if (!enabled.length) {
       status = t('saveError'); return;
     }
@@ -115,7 +124,7 @@
 </script>
 
 <section class="admin-shipping space-y-8" aria-labelledby="shipping-title">
-  <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1><p role="status" aria-live="polite" class="mt-2">{status}</p></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
+  <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
   <aside class="rounded-2xl border border-white/10 bg-white/5 p-4" aria-labelledby="fx-title">
     <h2 id="fx-title" class="font-medium">{t('rateSource')}</h2>
     {#if fx}<p class="mt-2">1 USD = ฿{Number(fx.usdThb).toFixed(4)} · 1 JPY = ฿{Number(fx.jpyThb).toFixed(5)}</p><p class="mt-1 text-sm text-neutral-400">{t('rateDate')}: {fx.date} · {t('rateProvider')}: {fx.source}</p>{:else if fxFailed}<p class="mt-2 text-amber-200">{t('rateUnavailable')}</p>{/if}
@@ -125,7 +134,7 @@
     <section class="min-w-0 space-y-4" aria-labelledby="domestic-rates">
       <h2 id="domestic-rates" class="font-serif text-2xl">{t('domestic')}</h2>
       <label class="block">{t('service')}<select class="input mt-1 w-full" bind:value={domesticService}>{#each domesticServices as service}<option value={service}>{serviceLabel(service)}</option>{/each}</select></label>
-      <label class="flex items-center gap-3"><input type="checkbox" checked={settings.allowed_countries.includes('TH')} onchange={event => setEnabled('TH', event.currentTarget.checked)}/>{t('enableDestination')}</label>
+      <p class="text-sm text-neutral-300">{t('thailandAlways')}</p>
       <h3 class="text-sm font-medium">{countryName('TH')} · {serviceLabel(domesticService)}</h3>
       <AdminRateRows rates={rates[dKey] ?? []} {lang} onRemove={index => removeBand(dKey, index)} onPrice={(index, value) => { rates[dKey][index].thb = value; rates = { ...rates }; }} onWeight={(index, value) => changeWeight(dKey, index, value)}/>
       <div class="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 sm:grid-cols-2">
@@ -133,6 +142,7 @@
         <label>{t('priceTHB')}<input class="input mt-1 w-full" type="text" inputmode="decimal" bind:value={domesticPrice}/></label>
         <button class="btn sm:col-span-2" type="button" onclick={() => { addBand(dKey, domesticWeight, domesticPrice); domesticPrice = ''; domesticWeight = ''; }}>{t('addBand')}</button>
       </div>
+      <details class="rounded-xl border border-white/10 p-3"><summary class="cursor-pointer text-sm font-medium">{t('pasteTable')}</summary><p class="mt-2 text-sm text-neutral-400">{t('pasteHint')}</p><textarea class="input mt-2 w-full" rows="6" spellcheck="false" bind:value={pasteText[dKey]}></textarea><button class="btn mt-2 w-full" type="button" onclick={() => importTable(dKey)}>{t('pasteApply')}</button></details>
     </section>
     <section class="min-w-0 space-y-4" aria-labelledby="international-rates">
       <h2 id="international-rates" class="font-serif text-2xl">{t('international')}</h2>
@@ -146,7 +156,11 @@
         <label>{t('priceTHB')}<input class="input mt-1 w-full" type="text" inputmode="decimal" bind:value={intlPrice}/></label>
         <button class="btn sm:col-span-2" type="button" onclick={() => { addBand(iKey, intlWeight, intlPrice); intlPrice = ''; intlWeight = ''; }}>{t('addBand')}</button>
       </div>
+      <details class="rounded-xl border border-white/10 p-3"><summary class="cursor-pointer text-sm font-medium">{t('pasteTable')}</summary><p class="mt-2 text-sm text-neutral-400">{t('pasteHint')}</p><textarea class="input mt-2 w-full" rows="6" spellcheck="false" bind:value={pasteText[iKey]}></textarea><button class="btn mt-2 w-full" type="button" onclick={() => importTable(iKey)}>{t('pasteApply')}</button></details>
     </section>
   </div>
-  <button class="btn btn-primary" disabled={saving} onclick={save}>{saving ? t('saving') : t('saveShipping')}</button>
+  <div class="flex flex-wrap items-center justify-between gap-4" style="position:sticky;bottom:0;z-index:20;margin-top:1.5rem;padding:.75rem 1rem;border-top:1px solid #c9ccd3;background:rgba(245,245,247,.97);backdrop-filter:blur(4px)">
+    <p role="status" aria-live="polite" class="min-w-0 flex-1">{status}</p>
+    <button class="btn btn-primary" disabled={saving} onclick={save}>{saving ? t('saving') : t('saveShipping')}</button>
+  </div>
 </section>

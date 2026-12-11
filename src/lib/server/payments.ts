@@ -1,3 +1,4 @@
+import {withThailand} from '../shipping-countries.ts';
 import Stripe from 'stripe';
 import { quoteCart, type Locale, type CatalogPrices } from '../catalog.ts';
 import {trustedSkusFromInventory} from './catalog-trust.ts';
@@ -130,7 +131,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     let storefront:any=null,inventory:any[]=[];
     try{storefront=await deps.rpc('storefront_config',{});}catch{}
     try{inventory=await deps.select<any>('inventory',{});}catch{}
-    config = paymentConfig(deps.env,Array.isArray(storefront?.allowed_countries)?storefront.allowed_countries:undefined);
+    config = paymentConfig(deps.env,Array.isArray(storefront?.allowed_countries)?withThailand(storefront.allowed_countries):undefined);
     let approved:any=null;
     if(body.quoteId!==undefined){
         if(!uuid(body.quoteId))throw new HttpError(400,'invalid_shipping_quote');
@@ -222,7 +223,8 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     const params = {
         mode: 'payment',
         ui_mode: 'hosted_page',
-        payment_method_types: ['card'],
+        // PromptPay only accepts Thai baht, so it is offered on baht carts alongside cards.
+        payment_method_types: order.currency === 'thb' ? ['card', 'promptpay'] : ['card'],
         adaptive_pricing: {
             enabled: false
         },

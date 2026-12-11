@@ -1,3 +1,4 @@
+import {withThailand} from '../shipping-countries.ts';
 import { SHIPPING_MAX_GRAMS } from '../shipping-rates.ts';
 import { quoteCart, type Currency } from '../catalog.ts';
 import { HttpError } from './http.ts';
@@ -19,7 +20,7 @@ export function requireShippingAddress(address:unknown,country:string){
 export async function quoteShipping(items:unknown,locale:unknown,country:unknown,method:unknown,deps:ShippingDependencies=dependencies,address?:unknown):Promise<ShippingQuote>{
  if(typeof locale!=='string'||!['en','ja','zh-CN','th'].includes(locale)||typeof country!=='string'||!/^[A-Z]{2}$/.test(country)||!['ems_local','ems_world','epacket','flash','pickup'].includes(String(method)))throw new HttpError(400,'invalid_shipping');
  const cfg=await deps.config();
- const allowed:string[]=Array.isArray(cfg?.allowed_countries)?cfg.allowed_countries:[];
+ const allowed:string[]=withThailand(cfg?.allowed_countries);
  if(!allowed.includes(country))throw new HttpError(400,'shipping_destination_unavailable');
  if(country!=='TH')requireShippingAddress(address,country);
  if(method==='pickup'&&(country!=='TH'||cfg.pickup_enabled!==true)||method==='ems_local'&&country!=='TH'||method==='flash'&&country!=='TH'||(method==='ems_world'||method==='epacket')&&country==='TH')throw new HttpError(400,'shipping_service_unavailable');

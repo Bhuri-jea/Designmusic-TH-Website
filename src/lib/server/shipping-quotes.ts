@@ -1,3 +1,4 @@
+import {withThailand} from '../shipping-countries.ts';
 import { quoteCart } from '../catalog.ts';
 import {trustedSkusFromInventory} from './catalog-trust.ts';
 import { bookingUuid } from '../booking.ts';
@@ -46,7 +47,7 @@ export async function requestShippingQuote(request:Request,body:Record<string,un
  if(!address||['line1','city','postal_code','country'].some(key=>typeof (address as any)[key]!=='string'||!(address as any)[key].trim())||!customer.name?.trim())throw new HttpError(400,'shipping_address_required');
  if(address.country!==body.country)throw new HttpError(400,'shipping_address_country_mismatch');
  const config=await deps.config();
- if(!config?.allowed_countries?.includes(body.country))throw new HttpError(400,'shipping_destination_unavailable');
+ if(!withThailand(config?.allowed_countries).includes(body.country))throw new HttpError(400,'shipping_destination_unavailable');
  const inventory=await deps.inventory();
  const prices:any=Object.fromEntries(inventory.map(row=>[row.sku,{usd:row.price_usd_minor,jpy:row.price_jpy,thb:row.price_thb_minor}]));
  let cart:Awaited<ReturnType<typeof quoteCart>>;

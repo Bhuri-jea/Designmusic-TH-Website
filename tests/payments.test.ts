@@ -303,6 +303,24 @@ test('auth and private configuration fail before stock reservation', async () =>
         assert.equal(g.calls.length, 0);
     }
 });
+test('baht checkouts also offer PromptPay while other currencies stay card only', async () => {
+    const thai = fixture();
+    const base = thai.deps.stripe;
+    thai.deps.stripe = (() => ({
+        ...base(),
+        create: async (params: Stripe.Checkout.SessionCreateParams, options: Stripe.RequestOptions) => {
+            thai.creates.push({ params, options });
+            return {
+                ...session(thai.order!), currency: thai.order!.currency, amount_total: thai.order!.amountTotal,
+                url: 'https://checkout.stripe.com/c/pay', expires_at: params.expires_at!, status: 'open'
+            } as unknown as Stripe.Checkout.Session;
+        }
+    })) as unknown as typeof base;
+    await checkout(new Request('https://shop.example.test'), { ...body, locale: 'th' }, thai.deps);
+    const thaiParams = (thai.creates[0] as { params: Stripe.Checkout.SessionCreateParams }).params;
+    assert.deepEqual(thaiParams.payment_method_types, ['card', 'promptpay']);
+    assert.equal(thaiParams.line_items?.every(line => line.price_data?.currency === 'thb'), true);
+});
 test('canonical hosted card checkout freezes locale amounts and retry parameters', async () => {
     const f = fixture();
     await checkout(new Request('https://evil-host.test'), body, f.deps);

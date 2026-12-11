@@ -1,3 +1,4 @@
+import {withThailand} from '../shipping-countries.ts';
 import {getOptionalSession} from './customer.ts';import {getEnv} from './env.ts';import {rpc,select,SupabaseRequestError} from './supabase.ts';import {HttpError,jsonResponse,errorResponse,readSameOriginJson} from './http.ts';import {ISO_COUNTRY_CODES} from '../iso-countries.ts';import {SUPPORTED_SHIPPING_COUNTRIES} from './payments.ts';
 import {shipmentReferenceRates} from './exchange-rates.ts';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -21,6 +22,7 @@ export function createAdminHandlers(deps:Dependencies=defaults){
  storefrontPatch:handle(async request=>{
   if(!deps.setStorefront)throw new HttpError(503,'admin_unavailable');
   const body=await readSameOriginJson(request,131072);
+  if(Array.isArray(body.allowedCountries))body.allowedCountries=withThailand(body.allowedCountries);
   if(Object.keys(body).some(key=>!['allowedCountries','shippingRates','pickupEnabled','usdThb','jpyThb'].includes(key))
      ||!Array.isArray(body.allowedCountries)||!body.allowedCountries.length
      ||body.allowedCountries.some(code=>typeof code!=='string'||!SUPPORTED_SHIPPING_COUNTRIES.includes(code))
