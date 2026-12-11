@@ -52,3 +52,18 @@ test('email login consumes the publishable configuration without the secret key'
   });
   assert.equal(called, true);
 });
+
+test('rpc accepts an empty response from functions that return void', async t => {
+  const previous = [process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY];
+  t.after(() => {
+    for (const [name, value] of [['SUPABASE_URL', previous[0]], ['SUPABASE_SECRET_KEY', previous[1]]] as const) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  });
+  process.env.SUPABASE_URL = 'https://db.test';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
+  assert.equal(await rpc('admin_delete_catalog_sku', { p_catalog_sku_id: 'x' }), undefined);
+  t.mock.method(globalThis, 'fetch', async () => new Response('7', { status: 200 }));
+  assert.equal(await rpc<number>('admin_save_repair_service', {}), 7);
+});
