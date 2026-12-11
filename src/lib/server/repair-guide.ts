@@ -76,9 +76,16 @@ function saveEntry(entry: RepairGuideEntry) {
   });
 }
 
+function removeEntry(entry: RepairGuideEntry) {
+  return rpc<number>('admin_delete_repair_service', {
+    p_instrument: entry.instrument, p_service: entry.service, p_expected_version: entry.version,
+  });
+}
+
 type Dependencies = NonNullable<Parameters<typeof requireAdmin>[1]> & {
   load: () => Promise<RepairGuideEntry[]>;
   save: typeof saveEntry;
+  remove?: typeof removeEntry;
 };
 
 export function createRepairGuideHandlers(deps?: Dependencies) {
@@ -98,6 +105,15 @@ export function createRepairGuideHandlers(deps?: Dependencies) {
         if (version === 0) throw new HttpError(409, 'repair_guide_changed');
         if (version !== entry.version + 1) throw new Error('Unexpected repair guide version');
         return jsonResponse({ entry: { ...entry, version } });
+      } catch (error) { return errorResponse(error); }
+    },
+    async delete(request: Request) {
+      try {
+        await requireAdmin(request, deps);
+        const entry = parseEntry(await readSameOriginJson(request, 50_000));
+        if (!entry || !isCustomRepairService(entry.service) || entry.version < 1) throw new HttpError(400, 'invalid_repair_guide');
+        if (await (deps?.remove ?? removeEntry)(entry) === 0) throw new HttpError(409, 'repair_guide_changed');
+        return jsonResponse({ ok: true });
       } catch (error) { return errorResponse(error); }
     },
   };
