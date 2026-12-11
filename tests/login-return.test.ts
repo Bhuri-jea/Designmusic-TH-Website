@@ -21,3 +21,10 @@ test('sign-in never follows external, encoded or unsupported redirect destinatio
     assert.ok(!path.includes('evil'));
   }
 });
+
+test('admin login returns to an allowlisted workspace page in an available locale', () => {
+  assert.equal(safeCallback('/admin/repair-guide', 'en'), '/admin/repair-guide');
+  assert.equal(safeCallback('/th/admin/shipping?extra=test', 'th'), '/th/admin/shipping');
+  assert.equal(safeCallback('/th/admin/products', 'ja'), '/admin/products');
+  assert.equal(safeCallback('/admin/unlisted', 'en'), '/profile');
+});

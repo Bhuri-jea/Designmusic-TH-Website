@@ -114,8 +114,7 @@
   }
 </script>
 
-<section class="mx-auto max-w-6xl space-y-8 px-4 py-10 md:px-6" aria-labelledby="shipping-title">
-  <a class="btn inline-flex items-center gap-2 border border-amber-200/50 bg-white/10 text-amber-100" href={lang === 'th' ? '/th/admin' : '/admin'}><span aria-hidden="true">&larr;</span> {t('sellerTools')}</a>
+<section class="admin-shipping space-y-8" aria-labelledby="shipping-title">
   <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1><p role="status" aria-live="polite" class="mt-2">{status}</p></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
   <aside class="rounded-2xl border border-white/10 bg-white/5 p-4" aria-labelledby="fx-title">
     <h2 id="fx-title" class="font-medium">{t('rateSource')}</h2>

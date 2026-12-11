@@ -1,0 +1,51 @@
+---
+import { SAXOPHONE_REPAIR_INSTRUMENTS } from '../../lib/repair-guide';
+import type { Locale } from '../../lib/catalog';
+import { ui } from '../../i18n/ui';
+
+interface Props {
+  lang: Locale;
+  selected: typeof SAXOPHONE_REPAIR_INSTRUMENTS[number];
+}
+
+const { lang, selected } = Astro.props;
+const labels = {
+  en: 'Saxophone reference prices by instrument',
+  th: 'ราคาอ้างอิงแยกตามประเภทแซกโซโฟน',
+  ja: 'サックスの種類別の参考価格',
+  'zh-CN': '按萨克斯管类型查看参考价格',
+};
+---
+<nav class="repair-instrument-options" aria-label={labels[lang]}>
+  {SAXOPHONE_REPAIR_INSTRUMENTS.map(instrument =>
+    <a href={`?instrument=${instrument}#saxophone`} aria-current={instrument === selected ? 'true' : undefined}>
+      {ui[lang][`booking.${instrument}`]}
+    </a>
+  )}
+</nav>
+
+<style>
+  :global(.repair-editorial #saxophone) { scroll-margin-top: 7rem; }
+  .repair-instrument-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .repair-instrument-options a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid currentColor;
+    border-radius: 0.4rem;
+    color: #323a31;
+    background: #f2f3ed;
+    overflow-wrap: anywhere;
+  }
+  .repair-instrument-options [aria-current="true"] {
+    background: #323a31;
+    color: #fff;
+  }
+</style>

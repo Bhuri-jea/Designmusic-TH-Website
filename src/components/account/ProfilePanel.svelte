@@ -8,7 +8,8 @@
  import AccountNav from './AccountNav.svelte';
 
  type ShippingAddress = { line1: string; line2: string; city: string; state: string; postal_code: string; country: string };
- let { lang } = $props<{ lang: Locale }>();
+ let { lang, adminHref } = $props<{ lang: Locale; adminHref?: string }>();
+ const adminLabel = { en: 'Studio admin', th: 'จัดการร้านค้า', ja: '店舗管理', 'zh-CN': '店铺管理' };
  let customer = $state<any>(null), name = $state(''), phone = $state(''), status = $state(''), pending = $state(false);
  let address = $state<ShippingAddress>({ line1: '', line2: '', city: '', state: '', postal_code: '', country: '' });
  let hasAddressInput = $derived(Object.values(address).some(value => value.trim() !== ''));
@@ -57,7 +58,7 @@
  async function logout() { await (signOut as any)({ callbackUrl: localizedPath('/', lang) }); }
 </script>
 <div class="max-w-4xl mx-auto px-6 py-16 md:py-24 relative z-10">
- <div class="flex flex-wrap justify-between items-start gap-4 mb-8"><div><h1 class="font-serif text-4xl break-words">{t('flow.account')}</h1><p class="mt-3 text-neutral-300 max-w-2xl">{t('flow.profileIntro')}</p></div><button class="btn btn-ghost" onclick={logout}>{t('flow.signOut')}</button></div>
+ <div class="flex flex-wrap justify-between items-start gap-4 mb-8"><div><h1 class="font-serif text-4xl break-words">{t('flow.account')}</h1><p class="mt-3 text-neutral-300 max-w-2xl">{t('flow.profileIntro')}</p></div><div class="flex flex-wrap items-center gap-2">{#if adminHref}<a class="btn btn-secondary" href={adminHref}>{adminLabel[lang]}</a>{/if}<button class="btn btn-ghost" onclick={logout}>{t('flow.signOut')}</button></div></div>
  <AccountNav {lang} active="profile" />
  <div class="bg-[#111415] border border-white/15 rounded-2xl p-5 sm:p-8 mb-10">
  {#if customer}

@@ -88,6 +88,9 @@ export function bookingUuid(value: unknown): value is string {
 export function validBookingPhone(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9+()./ -]{6,30}$/.test(value.trim()) && (value.match(/[0-9]/g)?.length ?? 0) >= 6;
 }
+export function isCustomRepairService(service: unknown): service is `custom-${string}` {
+  return typeof service === 'string' && service.startsWith('custom-') && service === service.toLowerCase() && bookingUuid(service.slice(7));
+}
 export async function validateBooking(body: Record<string, unknown>, now = Date.now(), options: { checkWindow?: boolean } = {}) {
   const { requestKey, slot, instrument, service } = body;
   const { contactName, contactInformation, contactPhone } = body;
@@ -97,7 +100,7 @@ export async function validateBooking(body: Record<string, unknown>, now = Date.
   if (Object.keys(body).some(k => !['requestKey', 'slot', 'instrument', 'service', 'contactName', 'contactInformation', 'contactPhone', 'notes', 'locale'].includes(k)) ||
     !bookingUuid(requestKey) || typeof slot !== 'string' || typeof instrument !== 'string' ||
     !(instruments as readonly string[]).includes(instrument) || typeof service !== 'string' ||
-    !(services as readonly string[]).includes(service) || instrument === 'bassoon' && service === 'basic' ||
+    (!(services as readonly string[]).includes(service) && !isCustomRepairService(service)) || instrument === 'bassoon' && service === 'basic' ||
     typeof locale !== 'string' || !['en', 'ja', 'zh-CN', 'th'].includes(locale) ||
     typeof contactName !== 'string' || !contactName.trim() || contactName.trim().length > 120 || unsafeControl.test(contactName) ||
     typeof contactInformation !== 'string' || !contactInformation.trim() || contactInformation.trim().length > 500 || unsafeControl.test(contactInformation) ||

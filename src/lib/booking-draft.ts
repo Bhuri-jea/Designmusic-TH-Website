@@ -1,3 +1,5 @@
+import { isCustomRepairService } from './booking.ts';
+
 // Short-lived, tab-local draft, removed as soon as it is restored after sign-in.
 export const BOOKING_DRAFT_KEY = 'designmusic.booking-draft';
 export type BookingDraft = { instrument: string; service: string; slot: string; contactName: string; contactInformation: string; contactPhone: string; notes: string; savedAt: number };
@@ -6,7 +8,7 @@ export function readBookingDraft(raw: string | null, now = Date.now()): BookingD
     if (!raw || raw.length > 16000) return null;
     const value = JSON.parse(raw);
     if (!value || !['soprano', 'alto', 'tenor', 'baritone', 'bassoon', 'other'].includes(value.instrument)
-      || !['basic', 'standard', 'overhaul', 'assessment'].includes(value.service)
+      || (!['basic', 'standard', 'overhaul', 'assessment'].includes(value.service) && !isCustomRepairService(value.service))
       || (value.instrument === 'bassoon' && value.service === 'basic')
       || typeof value.slot !== 'string' || !Number.isFinite(Date.parse(value.slot))
       || typeof value.contactName !== 'string' || !value.contactName.trim() || value.contactName.length > 120

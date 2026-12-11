@@ -2,6 +2,18 @@
 import '../../styles/repair-editorial.css';
 import Layout from '../../layouts/Layout.astro';
 import RepairAvailability from '../../components/ui/RepairAvailability.svelte';
+import { getPublicRepairGuide } from '../../lib/server/public-repair-guide';
+import CustomRepairCard from '../../components/ui/CustomRepairCard.astro';
+import RepairReference from '../../components/ui/RepairReference.astro';
+import SaxophoneReferencePicker from '../../components/ui/SaxophoneReferencePicker.astro';
+import { isCustomRepairService, SAXOPHONE_REPAIR_INSTRUMENTS, repairBookingHref, repairGuideEditHref } from '../../lib/repair-guide';
+import { requireAdmin } from '../../lib/server/admin';
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const saxophone = SAXOPHONE_REPAIR_INSTRUMENTS.find(instrument => instrument === Astro.url.searchParams.get('instrument')) ?? 'alto';
+const canEdit = await requireAdmin(Astro.request).then(() => true, () => false);
+const repairGuide = await getPublicRepairGuide('zh-CN');
+const customServices = repairGuide.filter(entry => isCustomRepairService(entry.service));
+const otherServices = customServices.filter(entry => entry.instrument === 'other');
 ---
 
 <Layout title="维修服务" surface="repair">
@@ -36,68 +48,72 @@ import RepairAvailability from '../../components/ui/RepairAvailability.svelte';
 
     <div class="repair-workshop"><img src="/images/repair1.jpg" alt="维修技师在工作台维修乐器" class="repair-workshop-image" loading="lazy" /></div>
     <!-- Saxophone Section -->
-    <div class="mb-32">
+    <div class="mb-32" id="saxophone">
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">萨克斯</h2>
-        <p class="text-lg font-light text-neutral-400">我们使用优质虫胶和正品皮佐尼垫。</p>
-        <p class="text-lg font-light text-neutral-400">高音、中音、次中音、低音萨克斯都欢迎。</p>
-        <p class="text-sm text-neutral-500 mt-4 italic">（以下参考价格适用于中音萨克斯。）</p>
+        <p class="text-lg font-light text-neutral-400">我们使用优质虫胶和正品 Pisoni 皮垫。</p>
+        <p class="text-lg font-light text-neutral-400">可维修高音、中音、次中音及上低音萨克斯。</p>
+        <SaxophoneReferencePicker lang="zh-CN" selected={saxophone} />
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         <!-- Basic -->
-        <div class="card hover:border-white/40 transition-colors">
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'basic') && (<div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">基础</h3>
-            <div class="text-white font-medium text-3xl my-4">起价 1,000 THB</div>
-            <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片调整</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
-            </ul>
+            <RepairReference lang="zh-CN" class="text-white font-medium text-3xl my-4" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('zh-CN', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
+              <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫调整</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
+              </ul>
+            </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/zh-CN/booking" class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
+              <a href={repairBookingHref('zh-CN', { instrument: saxophone, service: 'basic' })} class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
             </div>
           </div>
-        </div>
+        </div>)}
 
         <!-- Standard -->
-        <div class="card bg-white text-black">
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'standard') && (<div class="card bg-white text-black">
           <div class="card-body relative">
             <div class="self-end bg-black text-white px-3 py-1 rounded-full text-xs font-medium tracking-widest uppercase border border-white/20">热门</div>
             <h3 class="card-title text-2xl text-black">标准</h3>
-            <div class="font-medium text-3xl my-4">起价 3,500 THB</div>
-            <ul class="space-y-3 mt-4 flex-grow font-light">
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片调整</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 机身清洁</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
-            </ul>
+            <RepairReference lang="zh-CN" class="font-medium text-3xl my-4" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('zh-CN', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
+              <ul class="space-y-3 mt-4 flex-grow font-light">
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫调整</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 管体清洁</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
+              </ul>
+            </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/zh-CN/booking" class="btn bg-black text-white hover:bg-neutral-800 w-full tracking-widest uppercase">预约</a>
+              <a href={repairBookingHref('zh-CN', { instrument: saxophone, service: 'standard' })} class="btn bg-black text-white hover:bg-neutral-800 w-full tracking-widest uppercase">预约</a>
             </div>
           </div>
-        </div>
+        </div>)}
 
         <!-- Overhaul -->
-        <div class="card hover:border-white/40 transition-colors">
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">大修</h3>
-            <div class="text-white font-medium text-3xl my-4">起价 5,000 THB</div>
-            <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片调整</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 机身清洁</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 毛毡更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 凹陷修复</li>
-            </ul>
+            <RepairReference lang="zh-CN" class="text-white font-medium text-3xl my-4" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('zh-CN', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
+              <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫调整</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 管体清洁</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 毛毡更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 凹痕修复</li>
+              </ul>
+            </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/zh-CN/booking" class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
+              <a href={repairBookingHref('zh-CN', { instrument: saxophone, service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
             </div>
           </div>
-        </div>
+        </div>)}
+        {customServices.filter(entry => entry.instrument === saxophone).map(entry => <CustomRepairCard {entry} lang="zh-CN" group="saxophone" {canEdit} />)}
       </div>
     </div>
 
@@ -105,49 +121,58 @@ import RepairAvailability from '../../components/ui/RepairAvailability.svelte';
     <div>
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">大管</h2>
-        <p class="text-lg font-light text-neutral-400">我们使用优质虫胶和正品皮佐尼垫。</p>
+        <p class="text-lg font-light text-neutral-400">我们使用优质虫胶和正品 Pisoni 皮垫。</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
         <!-- Standard -->
-        <div class="card hover:border-white/40 transition-colors">
+        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'standard') && (<div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">标准</h3>
-            <div class="text-white font-medium text-3xl my-4">起价 3,500 THB</div>
-            <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片调整</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 机身清洁</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
-            </ul>
+            <RepairReference lang="zh-CN" class="text-white font-medium text-3xl my-4" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('zh-CN', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
+              <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫调整</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 管体清洁</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
+              </ul>
+            </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/zh-CN/booking" class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
+              <a href={repairBookingHref('zh-CN', { instrument: 'bassoon', service: 'standard' })} class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
             </div>
           </div>
-        </div>
+        </div>)}
 
         <!-- Overhaul -->
-        <div class="card hover:border-white/40 transition-colors">
+        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors">
           <div class="card-body">
             <h3 class="card-title text-2xl">大修</h3>
-            <div class="text-white font-medium text-3xl my-4">起价 5,000 THB</div>
-            <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片调整</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 垫片更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 机身清洁</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 毛毡更换</li>
-              <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 凹陷修复</li>
-            </ul>
+            <RepairReference lang="zh-CN" class="text-white font-medium text-3xl my-4" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('zh-CN', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
+              <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫调整</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 软木更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 皮垫更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 管体清洁</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 弹簧更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 毛毡更换</li>
+                <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> 凹痕修复</li>
+              </ul>
+            </RepairReference>
             <div class="card-actions justify-end mt-8">
-              <a href="/zh-CN/booking" class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
+              <a href={repairBookingHref('zh-CN', { instrument: 'bassoon', service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">预约</a>
             </div>
           </div>
-        </div>
+        </div>)}
+        {customServices.filter(entry => entry.instrument === 'bassoon').map(entry => <CustomRepairCard {entry} lang="zh-CN" group="bassoon" {canEdit} />)}
       </div>
     </div>
+    {otherServices.length > 0 && <section class="mt-24">
+      <h2 class="font-serif text-4xl mb-8">其他乐器</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        {otherServices.map(entry => <CustomRepairCard {entry} lang="zh-CN" group="other" {canEdit} />)}
+      </div>
+    </section>}
     </div>
   </div>
 </Layout>

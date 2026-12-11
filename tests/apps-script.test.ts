@@ -133,3 +133,12 @@ test('Apps Script puts the customer phone number in the calendar event and sheet
  const bad = fixture();
  assert.equal(bad.send({...payload,customer:{...customer,contactPhone:42}}).ok,false);assert.equal(bad.rows.length,0);
 });
+
+test('Apps Script accepts the repair service name that custom repair services add to the customer snapshot', () => {
+ const customer = {name:'Account name',email:'buyer@example.test',contactName:'Booking name',contactInformation:'LINE: musician',contactPhone:'081-234-5678',accountEmail:'buyer@example.test',repairServiceName:'Custom pad replacement'};
+ const f = fixture();
+ assert.equal(f.send({...payload,customer}).ok,true);
+ assert.equal(f.rows[1][6],'081-234-5678');
+ const bad = fixture();
+ assert.equal(bad.send({...payload,customer:{...customer,repairServiceName:'x'.repeat(301)}}).ok,false);assert.equal(bad.rows.length,0);
+});

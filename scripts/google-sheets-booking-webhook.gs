@@ -92,12 +92,13 @@ function validateReport(body, secret) {
 }
 function reportCustomer(customer) {
   if (!customer || typeof customer !== 'object' || Array.isArray(customer)) throw new Error('invalid_customer');
-  var keys = Object.keys(customer).filter(function (k) { return k !== 'contactPhone'; }).sort().join(',');
+  var keys = Object.keys(customer).filter(function (k) { return k !== 'contactPhone' && k !== 'repairServiceName'; }).sort().join(',');
   var legacy = keys === 'email,name,phone';
   var current = keys === 'accountEmail,contactInformation,contactName,email,name' || keys === 'accountEmail,contactInformation,contactName,email,name,phone';
   if ((!legacy && !current) || typeof customer.name !== 'string' || customer.name.length > 120 ||
       typeof customer.email !== 'string' || customer.email.length > 320 ||
       customer.phone != null && (typeof customer.phone !== 'string' || customer.phone.length > 40)) throw new Error('invalid_customer');
+  if (customer.repairServiceName != null && (typeof customer.repairServiceName !== 'string' || customer.repairServiceName.length > 300)) throw new Error('invalid_customer');
   if (customer.contactPhone != null && (typeof customer.contactPhone !== 'string' || customer.contactPhone.length > 40)) throw new Error('invalid_customer');
   if (current && (!validContact(customer.contactName, 120) || !validContact(customer.contactInformation, 500) ||
       typeof customer.accountEmail !== 'string' || customer.accountEmail.length > 320)) throw new Error('invalid_customer');
