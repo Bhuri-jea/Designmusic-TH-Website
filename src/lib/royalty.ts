@@ -43,3 +43,15 @@ export function validateRule(value: unknown): RoyaltyRule | null {
   if (!safeInt(v.numerator) || !safeInt(v.denominator) || v.denominator < 1 || v.numerator < 0 || v.numerator > v.denominator) return null;
   return { productId: v.productId, active: v.active, deductionMinor: v.deductionMinor, numerator: v.numerator, denominator: v.denominator, bonusMinor: v.bonusMinor };
 }
+
+// "1,500.25" -> 150025 satang; null when it is not a plain amount with at most two decimals.
+export function bahtToMinor(text: string): number | null {
+  const clean = text.trim().replace(/,/g, '');
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) return null;
+  const minor = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0') || 0);
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+export function formatBaht(minor: number): string {
+  return (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
