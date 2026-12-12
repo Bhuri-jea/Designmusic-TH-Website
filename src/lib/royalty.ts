@@ -55,3 +55,15 @@ export function bahtToMinor(text: string): number | null {
 export function formatBaht(minor: number): string {
   return (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
+
+// Whole non-negative integers only: an empty box must not become 0.
+export function parseWholeNumber(text: string): number | null {
+  const clean = text.trim();
+  if (!/^\d+$/.test(clean)) return null;
+  const value = Number(clean);
+  return Number.isSafeInteger(value) ? value : null;
+}
+// The settle endpoint takes at most 100 orders at a time.
+export function pickReadyIds(rows: { orderId: string; status: string }[], max = 100): string[] {
+  return rows.filter(row => row.status === 'ready').slice(0, max).map(row => row.orderId);
+}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { bahtToMinor, formatBaht, type RoyaltyRule } from '../../lib/royalty';
+  import { bahtToMinor, formatBaht, parseWholeNumber, pickReadyIds, type RoyaltyRule } from '../../lib/royalty';
 
   type Row = { orderId: string; paidAt: string | null; status: 'ready' | 'manual_check' | 'pending_data'; grossThbMinor: number; feeThbMinor: number;
     shippingThbMinor: number; baseMinor: number; royaltyMinor: number; lines: { flags: string[] }[] };
@@ -17,6 +17,8 @@
       rules: 'Royalty rules', rulesHelp: 'Per piece: (share of price − deduction) × rate + bonus. Amounts are in baht.',
       product: 'Product id (slug)', deduction: 'Deduction', numerator: 'Rate top', denominator: 'Rate bottom', bonus: 'Bonus', active: 'Active', save: 'Save', remove: 'Delete', add: 'Add rule',
       saved: 'Saved', recorded: 'Recorded', unavailable: 'Royalty data is unavailable. Try again.', invalidRule: 'Check the rule: amounts need up to 2 decimals, the rate must be between 0 and 1, and the id must be a slug.',
+      amount_changed: 'The amount changed since you loaded this page (a rule or Stripe data moved). The list was reloaded; check the new total.',
+      invalid_royalty_settlement: 'Select between 1 and 100 orders.',
       already_settled: 'One of these orders is already recorded. Reload the page.', order_not_ready: 'One of these orders is not ready. Reload the page.',
       deleteAsk: 'Delete this rule? Orders already recorded keep their own copy.',
     },
@@ -29,6 +31,8 @@
       rules: 'กฎคำนวณค่าลิขสิทธิ์', rulesHelp: 'ต่อชิ้น: (ส่วนของราคา − ยอดหัก) × สัดส่วน + ยอดบวกเพิ่ม หน่วยเป็นบาท',
       product: 'รหัสสินค้า (slug)', deduction: 'ยอดหัก', numerator: 'สัดส่วน (เศษ)', denominator: 'สัดส่วน (ส่วน)', bonus: 'ยอดบวกเพิ่ม', active: 'ใช้งาน', save: 'บันทึก', remove: 'ลบ', add: 'เพิ่มกฎ',
       saved: 'บันทึกแล้ว', recorded: 'บันทึกการโอนแล้ว', unavailable: 'โหลดข้อมูลไม่ได้ ลองอีกครั้ง', invalidRule: 'ตรวจกฎอีกครั้ง: จำนวนเงินทศนิยมไม่เกิน 2 ตำแหน่ง สัดส่วนต้องอยู่ระหว่าง 0 ถึง 1 และรหัสสินค้าเป็น slug',
+      amount_changed: 'ยอดเปลี่ยนไปหลังจากโหลดหน้านี้ (กฎหรือข้อมูล Stripe เปลี่ยน) โหลดรายการใหม่แล้ว โปรดตรวจยอดรวมใหม่',
+      invalid_royalty_settlement: 'เลือกได้ครั้งละ 1 ถึง 100 ออเดอร์',
       already_settled: 'มีออเดอร์ที่บันทึกไปแล้ว โหลดหน้าใหม่', order_not_ready: 'มีออเดอร์ที่ยังไม่พร้อม โหลดหน้าใหม่',
       deleteAsk: 'ลบกฎนี้ใช่ไหม? ออเดอร์ที่บันทึกไปแล้วยังเก็บสำเนากฎของตัวเองไว้',
     },
@@ -52,7 +56,7 @@
       if (!response.ok) throw Error();
       const data = await response.json();
       rows = data.rows;
-      selected = Object.fromEntries(rows.filter(row => row.status === 'ready').map(row => [row.orderId, true]));
+      selected = Object.fromEntries(pickReadyIds(rows).map(id => [id, true]));
       drafts = (data.rules as RoyaltyRule[]).map(toDraft);
     } catch { failed = true; } finally { loading = false; }
   }
@@ -65,14 +69,15 @@
   async function settle() {
     busy = true; message = '';
     try {
-      const result = await call('POST', '/api/admin/royalty', { orderIds: selectedRows.map(row => row.orderId), note });
+      const result = await call('POST', '/api/admin/royalty', { orderIds: selectedRows.map(row => row.orderId), note, expectedTotalMinor: selectedTotal });
       message = result.ok ? t('recorded') : say(result.data.error ?? '');
-      if (result.ok) { note = ''; await load(); }
+      if (result.ok) note = '';
+      if (result.ok || result.data.error === 'amount_changed') await load();
     } finally { busy = false; confirming = false; }
   }
   function draftToRule(d: Draft) {
-    const deductionMinor = bahtToMinor(d.deduction), bonusMinor = bahtToMinor(d.bonus), numerator = Number(d.numerator), denominator = Number(d.denominator);
-    if (deductionMinor === null || bonusMinor === null || !Number.isInteger(numerator) || !Number.isInteger(denominator)) return null;
+    const deductionMinor = bahtToMinor(d.deduction), bonusMinor = bahtToMinor(d.bonus), numerator = parseWholeNumber(d.numerator), denominator = parseWholeNumber(d.denominator);
+    if (deductionMinor === null || bonusMinor === null || numerator === null || denominator === null) return null;
     return { productId: d.productId.trim(), active: d.active, deductionMinor, numerator, denominator, bonusMinor };
   }
   async function saveRule(d: Draft) {
