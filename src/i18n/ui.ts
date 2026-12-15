@@ -281,7 +281,7 @@ export const ui = {
       'We strive to create meaningful experiences that resonate far beyond the music itself.',
 
     'about.quote':
-      '“Leave something meaningful behind.<br/><span class="italic text-neutral-400">That is true legacy.</span>”',
+      '“Leave something meaningful behind.<br/><span class="italic about-quote-accent">That is true legacy.</span>”',
 
     'about.btn.products': 'Explore Products',
     'about.btn.repair': 'Explore Repair Services',
@@ -562,7 +562,7 @@ export const ui = {
     '楽器や音楽を通して、心に残る体験をお届けできるよう努めています。',
 
   'about.quote':
-    '「地球に価値を残す。<br/><span class="italic text-neutral-400">それが、本当の歴史になる。</span>」',
+    '「地球に価値を残す。<br/><span class="italic about-quote-accent">それが、本当の歴史になる。</span>」',
 
   'about.btn.products': '製品を見る',
   'about.btn.repair': '修理サービスを見る',
@@ -847,7 +847,7 @@ export const ui = {
       '我们致力于创造超越音乐本身、真正打动人心的体验。',
 
     'about.quote':
-      '“为世界留下真正的价值。<br/><span class="italic text-neutral-400">这才是真正的传承。</span>”',
+      '“为世界留下真正的价值。<br/><span class="italic about-quote-accent">这才是真正的传承。</span>”',
 
     'about.btn.products': '查看产品',
     'about.btn.repair': '查看维修服务',
@@ -1133,7 +1133,7 @@ export const ui = {
       'เรามุ่งมั่นสร้างประสบการณ์ที่มีความหมายผ่านเครื่องดนตรี',
 
     'about.quote':
-      '"สร้างคุณค่าทิ้งไว้บนโลกใบนี้<br/><span class="italic text-neutral-400">นั่นคือประวัติศาสตร์ที่แท้จริง</span>"',
+      '"สร้างคุณค่าทิ้งไว้บนโลกใบนี้<br/><span class="italic about-quote-accent">นั่นคือประวัติศาสตร์ที่แท้จริง</span>"',
 
     'about.btn.products': 'ดูสินค้าของเรา',
     'about.btn.repair': 'ดูบริการซ่อม',
