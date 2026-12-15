@@ -2,6 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import { signIn } from 'auth-astro/client';
   import { accountCopy } from '../../i18n/account';
+  import TurnstileWidget from '../ui/TurnstileWidget.svelte';
+  import { turnstileSiteKey } from '../../lib/turnstile-client';
   import { safeCallback } from '../../utils/navigation';
   import type { Locale } from '../../lib/catalog';
   let { lang = 'en', initialSignup = false } = $props<{ lang?: string; initialSignup?: boolean }>();
@@ -14,6 +16,8 @@
   let confirmation = $state('');
   let status = $state('');
   let busy = $state(false);
+  let captchaToken = $state('');
+  let captcha = $state<{ reset: () => void } | undefined>();
   let returnPath = $state('');
   const runtimeSignIn = signIn as unknown as (provider: string, options: Record<string, string | boolean>) => Promise<Response | void>;
 
@@ -43,14 +47,15 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (signup && password !== confirmation) { status = copy.mismatch; return; }
+    if (signup && turnstileSiteKey && !captchaToken) { status = copy.captchaRequired; return; }
     busy = true;
     status = copy.busy;
     try {
       if (signup) {
-        const response = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, email, password, locale: lang }) });
+        const response = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, email, password, locale: lang, ...(turnstileSiteKey ? { captchaToken } : {}) }) });
         if (!response.ok) {
           const result = await response.json().catch(() => ({}));
-          status = response.status === 429 ? copy.rate : result.error === 'weak_password' ? copy.weak : response.status === 400 ? copy.invalid : copy.unavailable;
+          status = response.status === 429 ? copy.rate : result.error === 'captcha_failed' || result.error === 'captcha_unavailable' ? copy.captchaFailed : result.error === 'weak_password' ? copy.weak : response.status === 400 ? copy.invalid : copy.unavailable;
           return;
         }
         switchMode(false);
@@ -60,7 +65,7 @@
         if (response instanceof Response) status = copy.invalid;
       }
     } catch { status = copy.unavailable; }
-    finally { busy = false; password = ''; confirmation = ''; }
+    finally { busy = false; password = ''; confirmation = ''; if (signup && turnstileSiteKey) captcha?.reset(); }
   }
 </script>
 
@@ -80,6 +85,7 @@
     {#if signup}
       <div><label for="account-confirm" class="block text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">{copy.confirm}</label><input id="account-confirm" name="confirm" type="password" bind:value={confirmation} required minlength="12" maxlength="72" autocomplete="new-password" class="w-full bg-black/50 border border-white/20 rounded-xl p-4 text-white focus:outline-none focus:border-white transition-all" /></div>
     {/if}
+    {#if signup && turnstileSiteKey}<TurnstileWidget bind:this={captcha} {lang} bind:token={captchaToken} />{/if}
     <button type="submit" disabled={busy} class="w-full bg-[#c2aa6a] text-[#171a1b] rounded-xl py-4 font-medium hover:bg-[#d0bc83] transition-colors disabled:opacity-50">{signup ? copy.emailSignup : copy.emailLogin}</button>
   </form>
   <p class="mt-3 min-h-5 text-sm text-neutral-300" role="status" aria-live="polite">{status}</p>

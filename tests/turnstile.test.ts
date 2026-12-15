@@ -55,3 +55,20 @@ test('createBooking checks the captcha after sign-in, before saving, and keeps t
   assert.equal(calls[1], 'captcha');
   assert.doesNotMatch(String((failure as Error).message), /invalid_booking/, 'the token must not reach the strict booking schema');
 });
+
+test('signup checks the captcha first, strips the token and never registers a failed check', async () => {
+  const { createSignupHandler } = await import('../src/pages/api/signup.ts');
+  const seen: Array<Record<string, unknown>> = [];
+  const checked: unknown[] = [];
+  const captcha = async (token: unknown) => { checked.push(token); if (token !== 'good') throw new (await import('../src/lib/server/http.ts')).HttpError(400, 'captcha_failed'); };
+  const handler = createSignupHandler(async (body) => { seen.push(body); }, captcha);
+  const request = (captchaToken: unknown) => new Request('https://site.test/api/signup', { method: 'POST', headers: { origin: 'https://site.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'P', email: 'p@example.test', password: 'example-password', locale: 'en', captchaToken }) });
+  const refused = await handler(request('bad'));
+  assert.equal(refused.status, 400);
+  assert.deepEqual(await refused.json(), { error: 'captcha_failed' });
+  assert.equal(seen.length, 0);
+  assert.equal((await handler(request('good'))).status, 200);
+  assert.equal(seen.length, 1);
+  assert.equal('captchaToken' in seen[0], false);
+  assert.deepEqual(checked, ['bad', 'good']);
+});

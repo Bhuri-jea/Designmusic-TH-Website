@@ -5,6 +5,8 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay,validBookingPhone} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
+ import TurnstileWidget from './TurnstileWidget.svelte';
+ import { turnstileSiteKey as siteKey } from '../../lib/turnstile-client';
  import { parseRepairDetails } from '../../lib/repair-details';
  import { REPAIR_INSTRUMENTS, getRepairSelection } from '../../lib/repair-guide';
  import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
@@ -13,12 +15,8 @@
  let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),contactPhone=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
  let slots=$state<{startAt:string,endAt:string}[]>([]),calendarSlots=$state<{startAt:string;endAt:string;status:'available'|'booked'|'contact_directly'|'unavailable'}[]>([]),availabilitySource=$state('database'),heading=$state<HTMLHeadingElement>(),month=$state({year:0,month:0}),windowFrom=$state(''),windowTo=$state('');
  let lastFingerprint='',requestKey='';
- const siteKey=import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string|undefined;
- let captchaToken=$state(''),captchaBox=$state<HTMLElement|null>(null),captchaWidget:string|undefined;
- const turnstileLang:Record<string,string>={en:'en',ja:'ja','zh-CN':'zh-cn',th:'th'};
- function loadTurnstile():Promise<any>{const w=window as any;if(w.turnstile)return Promise.resolve(w.turnstile);return new Promise((resolve,reject)=>{let el=document.getElementById('turnstile-script') as HTMLScriptElement|null;if(!el){el=document.createElement('script');el.id='turnstile-script';el.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';el.async=true;document.head.appendChild(el);}el.addEventListener('load',()=>resolve(w.turnstile));el.addEventListener('error',reject);});}
- $effect(()=>{if(!siteKey||step!==3||!captchaBox)return;const box=captchaBox;let cancelled=false;loadTurnstile().then(ts=>{if(cancelled||!ts)return;captchaWidget=ts.render(box,{sitekey:siteKey,theme:'dark',language:turnstileLang[lang],callback:(token:string)=>{captchaToken=token;},'expired-callback':()=>{captchaToken='';},'error-callback':()=>{captchaToken='';}});}).catch(()=>{status=t('booking.captchaFailed');});return()=>{cancelled=true;const ts=(window as any).turnstile;if(ts&&captchaWidget!==undefined){try{ts.remove(captchaWidget);}catch{}}captchaWidget=undefined;captchaToken='';};});
- function resetCaptcha(){const ts=(window as any).turnstile;if(ts&&captchaWidget!==undefined){try{ts.reset(captchaWidget);}catch{}}captchaToken='';}
+ let captchaToken=$state(''),captcha=$state<{reset:()=>void}|undefined>();
+ function resetCaptcha(){captcha?.reset();captchaToken='';}
  const unavailableCopy = {en:'This repair service is no longer available. Choose another service.',th:'บริการซ่อมนี้ไม่เปิดให้จองแล้ว โปรดเลือกบริการอื่น',ja:'この修理サービスは現在予約できません。別のサービスを選択してください。','zh-CN':'此维修服务已停止预约，请选择其他服务。'};
  let blockedServices=$state<string[]>([]);
  let services=$derived(guide.filter(entry=>entry.instrument===instrument&&!blockedServices.includes(entry.instrument+':'+entry.service)));
@@ -98,7 +96,7 @@
  <label for="booking-contact-information" class="block">{t('booking.contactInformation')}</label><input id="booking-contact-information" class="booking-input w-full" required maxlength="500" aria-describedby="booking-contact-example" bind:value={contactInformation} /><p id="booking-contact-example" class="text-sm text-neutral-400">{t('booking.contactExample')}</p>
  <label for="booking-contact-phone" class="block">{t('booking.contactPhone')}</label><input id="booking-contact-phone" class="booking-input w-full" type="tel" inputmode="tel" required minlength="6" maxlength="30" pattern="[0-9+()./ \-]{6,30}" autocomplete="tel" bind:value={contactPhone} />
  <label for="booking-notes" class="block">{t('booking.notes')}</label><textarea id="booking-notes" class="booking-notes w-full min-h-32" maxlength="2000" bind:value={notes}></textarea><p class="text-sm text-neutral-400">{t('booking.photoHelp')}</p>
- {#if siteKey}<div bind:this={captchaBox} class="min-h-[65px]"></div>{/if}
+ {#if siteKey}<TurnstileWidget bind:this={captcha} {lang} bind:token={captchaToken} />{/if}
  {:else if saved}
  <p>{t('booking.confirmed')}</p><p>{dateLabel(saved.startAt)} · {timeLabel(saved.startAt)} – {timeLabel(saved.endAt)} · Asia/Bangkok</p><a class="btn" href={localizedPath('/profile/bookings',lang)}>{t('flow.manageBookings')}</a>
  {/if}
