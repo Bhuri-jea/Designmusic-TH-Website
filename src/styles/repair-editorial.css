@@ -100,3 +100,6 @@
 .repair-editorial:lang(th) h1,.booking-editorial:lang(th) h1{line-height:1.2;letter-spacing:0;}
 .repair-editorial:lang(ja) h1,.repair-editorial:lang(zh-CN) h1,.booking-editorial:lang(ja) h1,.booking-editorial:lang(zh-CN) h1{line-height:1.2;letter-spacing:-.02em;}
 .repair-calendar button span{overflow-wrap:anywhere}
+.repair-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:2rem;}
+.repair-cards>.card{width:100%;}
+@media (min-width:768px){.repair-cards>.card{width:calc((100% - 4rem)/3);}}

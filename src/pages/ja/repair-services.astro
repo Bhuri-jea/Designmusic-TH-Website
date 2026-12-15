@@ -58,7 +58,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         <SaxophoneReferencePicker lang="ja" selected={saxophone} />
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div class="repair-cards">
         <!-- Basic -->
         {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'basic') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'basic')}`} data-popular={isPopularRepair(repairGuide, saxophone, 'basic') ? 'true' : 'false'}>
           <div class="card-body">
@@ -128,7 +128,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         <p class="text-lg font-light text-neutral-400">高品質なシェラックと純正ピソーニ（Pisoni）タンポを使用しています。</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+      <div class="repair-cards">
         <!-- Standard -->
         {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'standard') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, 'bassoon', 'standard')}`} data-popular={isPopularRepair(repairGuide, 'bassoon', 'standard') ? 'true' : 'false'}>
           <div class="card-body">
@@ -177,7 +177,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
       <div class="mb-12 text-center">
         <h2 class="font-serif text-4xl font-light mb-4">クラリネット</h2>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+      <div class="repair-cards">
         {clarinetServices.map(entry => <CustomRepairCard {entry} lang="ja" group="clarinet" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}
       </div>
     </div>}
