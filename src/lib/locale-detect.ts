@@ -5,7 +5,8 @@ export const LANG_COOKIE = 'dm_lang';
 const COUNTRY_LANG: Record<string, Lang> = { TH: 'th', CN: 'zh-CN', JP: 'ja' };
 const LANGS: readonly string[] = ['en', 'th', 'ja', 'zh-CN'];
 const LOCALIZED = /^\/(th|ja|zh-CN)(\/|$)/;
-const TECHNICAL = /^\/(api|admin|_astro|_image|login)(\/|$)/;
+// Technical paths, plus the legal pages, which exist only without a language prefix (see switchLocale).
+const TECHNICAL = /^\/(api|admin|_astro|_image|login|\.well-known|policies|privacy|terms|shipping-returns)(\/|$)/;
 const FILE = /\/[^/]*\.[A-Za-z0-9]+$/;
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|lighthouse/i;
 
