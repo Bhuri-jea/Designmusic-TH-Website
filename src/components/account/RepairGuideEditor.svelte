@@ -264,6 +264,7 @@
       names: { ...entry.names },
       details: { ...entry.details },
       visible: entry.visible !== false,
+      popular: entry.popular === true,
     };
     savedSnapshot = JSON.stringify(draft);
     priceInputValid = true;
@@ -338,6 +339,7 @@
       names: {},
       details: {},
       visible: true,
+      popular: false,
       version: 0,
     };
     savedSnapshot = "";
@@ -645,6 +647,13 @@
         {say(
           "Show on Repair Services and allow booking",
           "แสดงในหน้าบริการซ่อมและเปิดให้จอง",
+        )}
+      </label>
+      <label class="repair-guide-visibility">
+        <input type="checkbox" bind:checked={draft.popular} disabled={busy} />
+        {say(
+          "Show a Popular badge on this service",
+          "แสดงป้าย Popular ที่บริการนี้",
         )}
       </label>
       {#if custom}

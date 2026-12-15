@@ -18,6 +18,7 @@ export type RepairGuideEntry = {
   names?: Partial<Record<Locale, string>>;
   visible?: boolean;
   deleted?: boolean;
+  popular?: boolean;
 };
 
 const basePrices = { basic: 1000, standard: 3500, overhaul: 5000 };
@@ -28,7 +29,11 @@ export function defaultRepairGuide(): RepairGuideEntry[] {
   return REPAIR_INSTRUMENTS.filter(instrument => instrument !== 'clarinet').flatMap(instrument => {
     const multiplier = instrument === 'tenor' ? 1.2 : instrument === 'baritone' ? 1.5 : 1;
     return REPAIR_SERVICES.filter(service => !(instrument === 'bassoon' && service === 'basic'))
-      .map(service => ({ instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0 }));
+      .map(service => ({
+        instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0,
+        // The saxophone Standard card has always carried the Popular badge, so it stays until the owner chooses otherwise.
+        ...((SAXOPHONE_REPAIR_INSTRUMENTS as readonly string[]).includes(instrument) && service === 'standard' ? { popular: true } : {}),
+      }));
   });
 }
 export const SAXOPHONE_REPAIR_INSTRUMENTS = ['soprano', 'alto', 'tenor', 'baritone'] as const;
@@ -65,4 +70,20 @@ export function localizedRepairName(names: RepairGuideEntry['names'], lang: Loca
 export function repairGuideEditHref(lang: Locale, { instrument, service }: RepairSelection): string {
   const prefix = lang === 'th' ? '/th' : '';
   return prefix + '/admin/repair-guide?' + new URLSearchParams({ instrument, service });
+}
+
+// Lowest price first; a quote-only service (no price) goes last. Array.sort is stable, so equal prices keep their order.
+export function sortRepairByPrice<T extends { referencePriceThb: number | null }>(entries: readonly T[]): T[] {
+  const rank = (entry: T) => entry.referencePriceThb ?? Number.POSITIVE_INFINITY;
+  return [...entries].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+}
+
+// Position of a service among one instrument's services in a price-sorted guide; a missing service sorts after all of them.
+export function repairDisplayOrder(guide: readonly RepairSelection[], instrument: RepairInstrument, service: RepairService): number {
+  const index = guide.filter(entry => entry.instrument === instrument).findIndex(entry => entry.service === service);
+  return index === -1 ? 999 : index;
+}
+
+export function isPopularRepair(guide: readonly (RepairSelection & { popular?: boolean })[], instrument: RepairInstrument, service: RepairService): boolean {
+  return guide.some(entry => entry.instrument === instrument && entry.service === service && entry.popular === true);
 }

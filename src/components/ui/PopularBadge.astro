@@ -1,0 +1,7 @@
+---
+import type { Locale } from '../../lib/catalog';
+
+interface Props { lang: Locale }
+const label = { en: 'Popular', th: 'ยอดนิยม', ja: '人気', 'zh-CN': '热门' };
+---
+<div class="self-end bg-black text-white px-3 py-1 rounded-full text-xs font-medium tracking-widest uppercase border border-white/20">{label[Astro.props.lang]}</div>
