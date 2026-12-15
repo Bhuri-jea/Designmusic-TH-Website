@@ -98,3 +98,4 @@ body[data-design-surface=about] #main-content .about-callout .btn-secondary{bord
  body[data-design-surface=about] #main-content p{font-size:clamp(1.4rem,1.6vw,1.65rem);line-height:1.75}
  body[data-design-surface=product] #main-content :is(p,li,legend,label,button,select){font-size:1.3rem}
 }
+.about-quote-accent,body[data-design-surface=about] #main-content .about-quote-accent{color:#d9bf7a}
