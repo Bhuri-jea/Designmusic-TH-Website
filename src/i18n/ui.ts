@@ -288,6 +288,13 @@ export const ui = {
 
     'about.btn.products': 'Explore Products',
     'about.btn.repair': 'Explore Repair Services',
+
+    'notFound.code': '404',
+    'notFound.title': "We couldn't find that page",
+    'notFound.body': 'The link may be out of date, or the item is not on sale right now. Head back to the shop and pick up from there.',
+    'notFound.home': 'Back to home',
+    'notFound.products': 'Browse products',
+    'notFound.repair': 'Repair services',
   },
 
   ja: {
@@ -572,6 +579,13 @@ export const ui = {
 
   'about.btn.products': '製品を見る',
   'about.btn.repair': '修理サービスを見る',
+
+  'notFound.code': '404',
+  'notFound.title': 'ページが見つかりませんでした',
+  'notFound.body': 'リンクが古いか、商品が現在公開されていない可能性があります。ホームに戻って、目的のページをお探しください。',
+  'notFound.home': 'ホームへ戻る',
+  'notFound.products': '製品を見る',
+  'notFound.repair': '修理サービス',
   },
 
   'zh-CN': {
@@ -860,6 +874,13 @@ export const ui = {
 
     'about.btn.products': '查看产品',
     'about.btn.repair': '查看维修服务',
+
+    'notFound.code': '404',
+    'notFound.title': '找不到该页面',
+    'notFound.body': '链接可能已过期，或该商品目前尚未上架。请返回首页，继续浏览。',
+    'notFound.home': '返回首页',
+    'notFound.products': '查看产品',
+    'notFound.repair': '维修服务',
   },
 
   th: {
@@ -1149,5 +1170,12 @@ export const ui = {
 
     'about.btn.products': 'ดูสินค้าของเรา',
     'about.btn.repair': 'ดูบริการซ่อม',
+
+    'notFound.code': '404',
+    'notFound.title': 'ไม่พบหน้าที่คุณต้องการ',
+    'notFound.body': 'ลิงก์นี้อาจเก่าแล้ว หรือสินค้ายังไม่เปิดจำหน่ายในขณะนี้ กลับไปหน้าแรกเพื่อเลือกดูต่อได้เลย',
+    'notFound.home': 'กลับหน้าแรก',
+    'notFound.products': 'ดูสินค้า',
+    'notFound.repair': 'บริการซ่อม',
   },
 } as const;
