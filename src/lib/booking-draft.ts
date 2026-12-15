@@ -7,7 +7,7 @@ export function readBookingDraft(raw: string | null, now = Date.now()): BookingD
   try {
     if (!raw || raw.length > 16000) return null;
     const value = JSON.parse(raw);
-    if (!value || !['soprano', 'alto', 'tenor', 'baritone', 'bassoon', 'other'].includes(value.instrument)
+    if (!value || !['soprano', 'alto', 'tenor', 'baritone', 'bassoon', 'clarinet', 'other'].includes(value.instrument)
       || (!['basic', 'standard', 'overhaul', 'assessment'].includes(value.service) && !isCustomRepairService(value.service))
       || (value.instrument === 'bassoon' && value.service === 'basic')
       || typeof value.slot !== 'string' || !Number.isFinite(Date.parse(value.slot))

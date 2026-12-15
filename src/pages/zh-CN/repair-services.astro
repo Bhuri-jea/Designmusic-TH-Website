@@ -14,6 +14,7 @@ const canEdit = await requireAdmin(Astro.request).then(() => true, () => false);
 const repairGuide = await getPublicRepairGuide('zh-CN');
 const customServices = repairGuide.filter(entry => isCustomRepairService(entry.service));
 const otherServices = customServices.filter(entry => entry.instrument === 'other');
+const clarinetServices = customServices.filter(entry => entry.instrument === 'clarinet');
 ---
 
 <Layout title="维修服务" surface="repair">
@@ -167,6 +168,14 @@ const otherServices = customServices.filter(entry => entry.instrument === 'other
         {customServices.filter(entry => entry.instrument === 'bassoon').map(entry => <CustomRepairCard {entry} lang="zh-CN" group="bassoon" {canEdit} />)}
       </div>
     </div>
+    {clarinetServices.length > 0 && <div class="mt-24">
+      <div class="mb-12 text-center">
+        <h2 class="font-serif text-4xl font-light mb-4">单簧管</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+        {clarinetServices.map(entry => <CustomRepairCard {entry} lang="zh-CN" group="clarinet" {canEdit} />)}
+      </div>
+    </div>}
     {otherServices.length > 0 && <section class="mt-24">
       <h2 class="font-serif text-4xl mb-8 text-center">其他乐器</h2>
       <div class="flex flex-wrap justify-center gap-8">

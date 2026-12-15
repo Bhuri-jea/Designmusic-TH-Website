@@ -1,0 +1,34 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { useTranslations } from '../i18n/utils';
+import { getCurrentLang, localizedPath } from '../utils/navigation';
+
+export const prerender = false;
+Astro.response.status = 404;
+const lang = getCurrentLang(Astro.url);
+const t = useTranslations(lang);
+---
+
+<Layout title={t('notFound.title')} lang={lang} noindex>
+  <section class="notfound" aria-labelledby="notfound-title">
+    <p class="notfound-code" aria-hidden="true">{t('notFound.code')}</p>
+    <div class="notfound-rule" aria-hidden="true"></div>
+    <h1 id="notfound-title" class="notfound-title">{t('notFound.title')}</h1>
+    <p class="notfound-body">{t('notFound.body')}</p>
+    <div class="notfound-actions">
+      <a class="btn btn-primary" href={localizedPath('/', lang)}>{t('notFound.home')}</a>
+      <a class="btn btn-secondary" href={localizedPath('/product', lang)}>{t('notFound.products')}</a>
+      <a class="btn btn-secondary" href={localizedPath('/repair-services', lang)}>{t('notFound.repair')}</a>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .notfound { min-height: calc(72 * var(--vh)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 72px var(--editorial-page, 24px) 88px; background: var(--editorial-plum, #271d25); }
+  .notfound-code { margin: 0; font-family: var(--font-serif, Georgia, serif); font-size: clamp(120px, calc(22 * var(--vw)), 280px); line-height: 1; letter-spacing: -0.04em; color: var(--editorial-brass, #d8ba78); }
+  .notfound-rule { width: 72px; height: 1px; margin: 28px 0 32px; background: var(--editorial-brass, #d8ba78); opacity: 0.7; }
+  .notfound-title { margin: 0; font-family: var(--font-serif, Georgia, serif); font-weight: 400; font-size: clamp(30px, calc(3.6 * var(--vw)), 52px); line-height: 1.25; letter-spacing: -0.02em; color: var(--editorial-chalk, #f5f1e8); }
+  .notfound-body { max-width: 34rem; margin: 18px 0 0; font-size: 17px; line-height: 1.8; color: #d0c5cc; }
+  .notfound-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 40px; }
+  .notfound-actions :global(.btn) { display: inline-flex; align-items: center; justify-content: center; padding: 0 28px; }
+</style>

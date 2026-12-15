@@ -101,6 +101,8 @@ export const ui = {
     "booking.contactExample": "For example: Facebook name or LINE ID",
     "booking.contactPhone": "Phone number",
     "booking.contactRequired": "Enter your name, contact information and a valid phone number.",
+    "booking.captchaRequired": "Please complete the verification below before confirming.",
+    "booking.captchaFailed": "Verification failed or expired. Please try again.",
     "booking.viewDetails": "View details",
     "booking.contactMissing": "Contact information not provided",
     "booking.photoHelp": "Describe the condition in notes. Photos are not uploaded through this form.",
@@ -140,6 +142,7 @@ export const ui = {
     "booking.tenor": "Tenor saxophone",
     "booking.baritone": "Baritone saxophone",
     "booking.bassoon": "Bassoon",
+    "booking.clarinet": "Clarinet",
     "booking.other": "Other",
     "booking.basic": "Basic adjustment",
     "booking.standard": "Standard service",
@@ -285,6 +288,13 @@ export const ui = {
 
     'about.btn.products': 'Explore Products',
     'about.btn.repair': 'Explore Repair Services',
+
+    'notFound.code': '404',
+    'notFound.title': "We couldn't find that page",
+    'notFound.body': 'The link may be out of date, or the item is not on sale right now. Head back to the shop and pick up from there.',
+    'notFound.home': 'Back to home',
+    'notFound.products': 'Browse products',
+    'notFound.repair': 'Repair services',
   },
 
   ja: {
@@ -380,6 +390,8 @@ export const ui = {
     "booking.contactExample": "例：Facebook名、LINE ID",
     "booking.contactPhone": "電話番号",
     "booking.contactRequired": "お名前、ご連絡先、有効な電話番号を入力してください。",
+    "booking.captchaRequired": "確認する前に、下の認証を完了してください。",
+    "booking.captchaFailed": "認証に失敗したか、有効期限が切れました。もう一度お試しください。",
     "booking.viewDetails": "詳細を見る",
     "booking.contactMissing": "連絡先情報がありません",
     "booking.photoHelp": "状態をメモに記入してください。このフォームから写真は送信されません。",
@@ -419,6 +431,7 @@ export const ui = {
     "booking.tenor": "テナーサックス",
     "booking.baritone": "バリトンサックス",
     "booking.bassoon": "ファゴット",
+    "booking.clarinet": "クラリネット",
     "booking.other": "その他",
     "booking.basic": "基本調整",
     "booking.standard": "標準サービス",
@@ -566,6 +579,13 @@ export const ui = {
 
   'about.btn.products': '製品を見る',
   'about.btn.repair': '修理サービスを見る',
+
+  'notFound.code': '404',
+  'notFound.title': 'ページが見つかりませんでした',
+  'notFound.body': 'リンクが古いか、商品が現在公開されていない可能性があります。ホームに戻って、目的のページをお探しください。',
+  'notFound.home': 'ホームへ戻る',
+  'notFound.products': '製品を見る',
+  'notFound.repair': '修理サービス',
   },
 
   'zh-CN': {
@@ -661,6 +681,8 @@ export const ui = {
     "booking.contactExample": "例如：Facebook 名称或 LINE ID",
     "booking.contactPhone": "电话号码",
     "booking.contactRequired": "请输入姓名、联系方式和有效的电话号码。",
+    "booking.captchaRequired": "确认前请先完成下方的验证。",
+    "booking.captchaFailed": "验证失败或已过期，请重试。",
     "booking.viewDetails": "查看详情",
     "booking.contactMissing": "未提供联系方式",
     "booking.photoHelp": "请在备注中描述状况，此表单不上传照片。",
@@ -700,6 +722,7 @@ export const ui = {
     "booking.tenor": "次中音萨克斯",
     "booking.baritone": "上低音萨克斯",
     "booking.bassoon": "巴松",
+    "booking.clarinet": "单簧管",
     "booking.other": "其他",
     "booking.basic": "基础调整",
     "booking.standard": "标准维修",
@@ -851,6 +874,13 @@ export const ui = {
 
     'about.btn.products': '查看产品',
     'about.btn.repair': '查看维修服务',
+
+    'notFound.code': '404',
+    'notFound.title': '找不到该页面',
+    'notFound.body': '链接可能已过期，或该商品目前尚未上架。请返回首页，继续浏览。',
+    'notFound.home': '返回首页',
+    'notFound.products': '查看产品',
+    'notFound.repair': '维修服务',
   },
 
   th: {
@@ -946,6 +976,8 @@ export const ui = {
     "booking.contactExample": "เช่น ชื่อ Facebook หรือ LINE ID",
     "booking.contactPhone": "เบอร์โทรศัพท์",
     "booking.contactRequired": "กรุณากรอกชื่อ ช่องทางติดต่อ และเบอร์โทรศัพท์ที่ถูกต้อง",
+    "booking.captchaRequired": "กรุณายืนยันตัวตนด้านล่างให้เสร็จก่อนกดยืนยันการจอง",
+    "booking.captchaFailed": "การยืนยันตัวตนไม่สำเร็จหรือหมดอายุ กรุณาลองอีกครั้ง",
     "booking.viewDetails": "ดูรายละเอียด",
     "booking.contactMissing": "ไม่ได้ระบุช่องทางติดต่อ",
     "booking.photoHelp": "อธิบายอาการในหมายเหตุ แบบฟอร์มนี้ไม่อัปโหลดรูปภาพ",
@@ -985,6 +1017,7 @@ export const ui = {
     "booking.tenor": "เทเนอร์แซกโซโฟน",
     "booking.baritone": "บาริโทนแซกโซโฟน",
     "booking.bassoon": "บาสซูน",
+    "booking.clarinet": "คลาริเน็ต",
     "booking.other": "อื่น ๆ",
     "booking.basic": "ปรับตั้งพื้นฐาน",
     "booking.standard": "บริการมาตรฐาน",
@@ -1137,5 +1170,12 @@ export const ui = {
 
     'about.btn.products': 'ดูสินค้าของเรา',
     'about.btn.repair': 'ดูบริการซ่อม',
+
+    'notFound.code': '404',
+    'notFound.title': 'ไม่พบหน้าที่คุณต้องการ',
+    'notFound.body': 'ลิงก์นี้อาจเก่าแล้ว หรือสินค้ายังไม่เปิดจำหน่ายในขณะนี้ กลับไปหน้าแรกเพื่อเลือกดูต่อได้เลย',
+    'notFound.home': 'กลับหน้าแรก',
+    'notFound.products': 'ดูสินค้า',
+    'notFound.repair': 'บริการซ่อม',
   },
 } as const;

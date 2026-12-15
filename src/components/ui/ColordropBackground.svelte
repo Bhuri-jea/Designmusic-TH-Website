@@ -57,28 +57,28 @@
     <!-- Brush Stroke 1: Muted Slate Blue -->
     <div class="absolute inset-0 transition-transform will-change-transform" style="transform: translate3d(0, {$smoothY * -0.4}px, 0) rotate({$smoothY * 0.02}deg);">
       <Motion custom={{ delay: 0.2 }} variants={brushVariants} initial="hidden" animate="visible" let:motion>
-        <div use:motion class="absolute top-[0%] left-[-10%] w-[80vw] h-[40vw] opacity-[0.12] blur-[100px] rounded-[100%] bg-slate-400 mix-blend-color-dodge"></div>
+        <div use:motion class="absolute top-[0%] left-[-10%] w-[calc(80*var(--vw))] h-[calc(40*var(--vw))] opacity-[0.12] blur-[100px] rounded-[100%] bg-slate-400 mix-blend-color-dodge"></div>
       </Motion>
     </div>
 
     <!-- Brush Stroke 2: Deep Muted Burgundy/Rose -->
     <div class="absolute inset-0 transition-transform will-change-transform" style="transform: translate3d({$smoothY * -0.1}px, {$smoothY * -0.2}px, 0);">
       <Motion custom={{ delay: 0.5 }} variants={brushVariants} initial="hidden" animate="visible" let:motion>
-        <div use:motion class="absolute top-[40%] right-[-20%] w-[100vw] h-[25vw] opacity-[0.08] blur-[80px] rounded-[100%] bg-rose-900 mix-blend-color-dodge rotate-[-25deg]"></div>
+        <div use:motion class="absolute top-[40%] right-[-20%] w-[calc(100*var(--vw))] h-[calc(25*var(--vw))] opacity-[0.08] blur-[80px] rounded-[100%] bg-rose-900 mix-blend-color-dodge rotate-[-25deg]"></div>
       </Motion>
     </div>
 
     <!-- Brush Stroke 3: Dimmed Vintage Gold/Bronze -->
     <div class="absolute inset-0 transition-transform will-change-transform" style="transform: translate3d(0, {$smoothY * -0.6}px, 0);">
       <Motion custom={{ delay: 0.8 }} variants={brushVariants} initial="hidden" animate="visible" let:motion>
-        <div use:motion class="absolute bottom-[-20%] left-[20%] w-[50vw] h-[50vw] opacity-[0.06] blur-[120px] rounded-[45%] bg-[#a67c00] mix-blend-color-dodge"></div>
+        <div use:motion class="absolute bottom-[-20%] left-[20%] w-[calc(50*var(--vw))] h-[calc(50*var(--vw))] opacity-[0.06] blur-[120px] rounded-[45%] bg-[#a67c00] mix-blend-color-dodge"></div>
       </Motion>
     </div>
 
     <!-- Brush Stroke 4: Subtle Silver/Grey -->
     <div class="absolute inset-0 transition-transform will-change-transform" style="transform: translate3d(0, {$smoothY * -0.3}px, 0);">
       <Motion custom={{ delay: 1 }} variants={brushVariants} initial="hidden" animate="visible" let:motion>
-        <div use:motion class="absolute top-[20%] left-[60%] w-[30vw] h-[60vw] opacity-[0.08] blur-[90px] rounded-[100%] bg-neutral-400 mix-blend-color-dodge rotate-[15deg]"></div>
+        <div use:motion class="absolute top-[20%] left-[60%] w-[calc(30*var(--vw))] h-[calc(60*var(--vw))] opacity-[0.08] blur-[90px] rounded-[100%] bg-neutral-400 mix-blend-color-dodge rotate-[15deg]"></div>
       </Motion>
     </div>
   </div>

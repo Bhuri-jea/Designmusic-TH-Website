@@ -70,7 +70,7 @@ function getPath(path: string) {
           <div class="flex items-center justify-between gap-4 p-6">
             <div>
               <h3 class="font-serif text-2xl text-white">{t('home.shakuhachi.title')}</h3>
-              <p class="text-sm text-neutral-400 mt-1">{t('home.shakuhachi.desc')}</p>
+              <p class="text-sm text-neutral-400 mt-1" set:html={t('home.shakuhachi.desc')}></p>
             </div>
             <span class="shrink-0 text-xs uppercase text-[#c2aa6a]">{t('home.viewdetail')}</span>
           </div>

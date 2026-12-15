@@ -8,6 +8,7 @@
   import {onMount} from 'svelte';
   import {formatPrice,type Locale} from '../lib/catalog';
   import {localizedPath,switchLocale} from '../utils/navigation';
+  import {langCookieValue} from '../lib/locale-detect';
   import {runCheckout, CheckoutError} from '../lib/checkout-client';
   import {loadCatalogPricing} from '../store/catalog-pricing.svelte';
   import { shippingText, serviceLabel } from '../i18n/shipping';
@@ -21,6 +22,7 @@
 
   function getPath(path:string){return localizedPath(path,lang as Locale);}
   function getLangPath(locale:Locale){return switchLocale(currentPath,locale);}
+  function pickLang(locale:Locale){try{document.cookie=langCookieValue(locale);}catch{}}
   let isMenuOpen=$state(false),isLangOpen=$state(false);
   let menuDialog=$state<HTMLDialogElement>(),cartDialog=$state<HTMLDialogElement>(),languageTrigger=$state<HTMLButtonElement>(),cartTrigger=$state<HTMLButtonElement>(),menuTrigger=$state<HTMLButtonElement>();
   let checkoutStatus=$state('');
@@ -187,10 +189,10 @@
         {#if isLangOpen}
           <div class="absolute top-full right-0 w-40 pt-2 z-50">
             <div class="bg-neutral-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden py-2">
-            <a href={getLangPath('en')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => isLangOpen = false}>English</a>
-            <a href={getLangPath('ja')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => isLangOpen = false}>日本語</a>
-            <a href={getLangPath('zh-CN')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => isLangOpen = false}>中文</a>
-            <a href={getLangPath('th')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => isLangOpen = false}>ภาษาไทย</a>
+            <a href={getLangPath('en')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => { pickLang('en'); isLangOpen = false; }}>English</a>
+            <a href={getLangPath('ja')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => { pickLang('ja'); isLangOpen = false; }}>日本語</a>
+            <a href={getLangPath('zh-CN')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => { pickLang('zh-CN'); isLangOpen = false; }}>中文</a>
+            <a href={getLangPath('th')} class="block w-full text-left px-4 py-3 hover:bg-white/10 text-sm tracking-widest text-white transition-colors" onclick={() => { pickLang('th'); isLangOpen = false; }}>ภาษาไทย</a>
             </div>
           </div>
         {/if}
@@ -215,7 +217,7 @@
 </nav>
 
 {#if isMenuOpen}
-  <dialog bind:this={menuDialog} oncancel={(event)=>{event.preventDefault();closeMenu();}} aria-label={t('flow.menu')} class="mobile-navigation-panel fixed inset-0 m-0 w-full max-w-none h-[100dvh] z-[60] max-h-[100dvh] overflow-y-auto bg-neutral-950 flex flex-col items-center justify-start py-20">
+  <dialog bind:this={menuDialog} oncancel={(event)=>{event.preventDefault();closeMenu();}} aria-label={t('flow.menu')} class="mobile-navigation-panel fixed inset-0 m-0 w-full max-w-none h-[calc(100*var(--dvh))] z-[60] max-h-[calc(100*var(--dvh))] overflow-y-auto bg-neutral-950 flex flex-col items-center justify-start py-20">
     <button class="absolute top-6 right-6 p-2 text-white hover:bg-white/10 rounded-sm" aria-label={t('flow.close')} onclick={toggleMenu}>
       <X class="h-8 w-8" />
     </button>
@@ -244,10 +246,10 @@
       </a>
     </div>
     <div class="mt-10 flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-white/10 pt-6 text-sm">
-      <a href={getLangPath('en')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={toggleMenu}>English</a>
-      <a href={getLangPath('ja')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={toggleMenu}>日本語</a>
-      <a href={getLangPath('zh-CN')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={toggleMenu}>中文</a>
-      <a href={getLangPath('th')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={toggleMenu}>ภาษาไทย</a>
+      <a href={getLangPath('en')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={() => { pickLang('en'); toggleMenu(); }}>English</a>
+      <a href={getLangPath('ja')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={() => { pickLang('ja'); toggleMenu(); }}>日本語</a>
+      <a href={getLangPath('zh-CN')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={() => { pickLang('zh-CN'); toggleMenu(); }}>中文</a>
+      <a href={getLangPath('th')} class="text-neutral-300 hover:text-[#c2aa6a]" onclick={() => { pickLang('th'); toggleMenu(); }}>ภาษาไทย</a>
     </div>
   </dialog>
 {/if}

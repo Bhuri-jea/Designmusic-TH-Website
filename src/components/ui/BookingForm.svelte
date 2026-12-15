@@ -5,6 +5,8 @@
  import type {Locale} from '../../lib/catalog';
  import {bookingDayKey,groupBookingSlotsByDay,validBookingPhone} from '../../lib/booking';
  import { BOOKING_DRAFT_KEY, readBookingDraft } from '../../lib/booking-draft';
+ import TurnstileWidget from './TurnstileWidget.svelte';
+ import { turnstileSiteKey as siteKey } from '../../lib/turnstile-client';
  import { parseRepairDetails } from '../../lib/repair-details';
  import { REPAIR_INSTRUMENTS, getRepairSelection } from '../../lib/repair-guide';
  import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
@@ -13,6 +15,8 @@
  let step=$state(1),instrument=$state(''),service=$state(''),selectedDate=$state(''),slot=$state(''),contactName=$state(''),contactInformation=$state(''),contactPhone=$state(''),notes=$state(''),status=$state(''),loading=$state(true),availabilityFailed=$state(false),pending=$state(false),saved=$state<any>(null);
  let slots=$state<{startAt:string,endAt:string}[]>([]),calendarSlots=$state<{startAt:string;endAt:string;status:'available'|'booked'|'contact_directly'|'unavailable'}[]>([]),availabilitySource=$state('database'),heading=$state<HTMLHeadingElement>(),month=$state({year:0,month:0}),windowFrom=$state(''),windowTo=$state('');
  let lastFingerprint='',requestKey='';
+ let captchaToken=$state(''),captcha=$state<{reset:()=>void}|undefined>();
+ function resetCaptcha(){captcha?.reset();captchaToken='';}
  const unavailableCopy = {en:'This repair service is no longer available. Choose another service.',th:'บริการซ่อมนี้ไม่เปิดให้จองแล้ว โปรดเลือกบริการอื่น',ja:'この修理サービスは現在予約できません。別のサービスを選択してください。','zh-CN':'此维修服务已停止预约，请选择其他服务。'};
  let blockedServices=$state<string[]>([]);
  let services=$derived(guide.filter(entry=>entry.instrument===instrument&&!blockedServices.includes(entry.instrument+':'+entry.service)));
@@ -58,7 +62,7 @@
   catch { /* Do not block sign-in when browser storage is unavailable. */ }
  }
  async function move(next:number){if(next>step && (step===1 && (!instrument || !service) || step===2 && !slot)){status=t('booking.select');return;}status='';step=next;await tick();heading?.focus();}
- async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()||!validBookingPhone(contactPhone)){status=t('booking.contactRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,contactPhone,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input})});const data=await res.json();if(res.status===409&&data.error==='repair_service_unavailable'){blockedServices=[...blockedServices,instrument+':'+service];service='';step=1;status=unavailableCopy[lang];await tick();heading?.focus();return;}if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;}}
+ async function submit(){if(pending)return;if(!contactName.trim()||!contactInformation.trim()||!validBookingPhone(contactPhone)){status=t('booking.contactRequired');return;}if(siteKey&&!captchaToken){status=t('booking.captchaRequired');return;}pending=true;status='';try{const input={slot,instrument,service,contactName,contactInformation,contactPhone,notes,locale:lang};const fingerprint=JSON.stringify(input);if(fingerprint!==lastFingerprint){requestKey=crypto.randomUUID();lastFingerprint=fingerprint;}const res=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestKey,...input,...(siteKey?{captchaToken}:{})})});const data=await res.json();if(res.status===400&&data.error==='captcha_failed'||res.status===503&&data.error==='captcha_unavailable'){status=t('booking.captchaFailed');return;}if(res.status===409&&data.error==='repair_service_unavailable'){blockedServices=[...blockedServices,instrument+':'+service];service='';step=1;status=unavailableCopy[lang];await tick();heading?.focus();return;}if(res.status===409){await availability();slot='';step=2;status=t('booking.collision');return;}if(res.status===401){status=t('flow.signInRequired');return;}if(!res.ok || !data.booking?.id || data.booking.status!=='confirmed')throw Error();saved=data.booking;step=4;await tick();heading?.focus();}catch{status=t('flow.failed');}finally{pending=false;if(siteKey&&step===3)resetCaptcha();}}
 </script>
 <div class="max-w-3xl mx-auto bg-neutral-950 border border-white/10 rounded-md overflow-hidden">
  <div class="flex border-b border-white/10">{#each ['booking.service','booking.time','booking.details'] as key,index}<div class="min-w-0 flex-1 break-words px-1 py-4 text-center text-xs leading-snug uppercase sm:text-sm sm:tracking-widest" class:text-neutral-500={step<index+1}>{index+1}. {t(key)}</div>{/each}</div>
@@ -92,6 +96,7 @@
  <label for="booking-contact-information" class="block">{t('booking.contactInformation')}</label><input id="booking-contact-information" class="booking-input w-full" required maxlength="500" aria-describedby="booking-contact-example" bind:value={contactInformation} /><p id="booking-contact-example" class="text-sm text-neutral-400">{t('booking.contactExample')}</p>
  <label for="booking-contact-phone" class="block">{t('booking.contactPhone')}</label><input id="booking-contact-phone" class="booking-input w-full" type="tel" inputmode="tel" required minlength="6" maxlength="30" pattern="[0-9+()./ \-]{6,30}" autocomplete="tel" bind:value={contactPhone} />
  <label for="booking-notes" class="block">{t('booking.notes')}</label><textarea id="booking-notes" class="booking-notes w-full min-h-32" maxlength="2000" bind:value={notes}></textarea><p class="text-sm text-neutral-400">{t('booking.photoHelp')}</p>
+ {#if siteKey}<TurnstileWidget bind:this={captcha} {lang} bind:token={captchaToken} />{/if}
  {:else if saved}
  <p>{t('booking.confirmed')}</p><p>{dateLabel(saved.startAt)} · {timeLabel(saved.startAt)} – {timeLabel(saved.endAt)} · Asia/Bangkok</p><a class="btn" href={localizedPath('/profile/bookings',lang)}>{t('flow.manageBookings')}</a>
  {/if}

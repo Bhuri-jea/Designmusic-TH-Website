@@ -1,6 +1,6 @@
 import type { Locale } from './catalog.ts';
 export const BOOKING_TIME_ZONE = 'Asia/Bangkok';
-export const instruments = ['soprano', 'alto', 'tenor', 'baritone', 'bassoon', 'other'] as const;
+export const instruments = ['soprano', 'alto', 'tenor', 'baritone', 'bassoon', 'clarinet', 'other'] as const;
 export const services = ['basic', 'standard', 'overhaul', 'assessment'] as const;
 export type BookingSlot = { startAt: string; endAt: string };
 export function bookingDayKey(value:string):string {

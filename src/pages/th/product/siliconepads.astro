@@ -1,6 +1,8 @@
 ---
 import CatalogProductPage from '../../../components/product/CatalogProductPage.astro';
+import {publishedProduct} from '../../../lib/server/catalog-public';
 export const prerender=false;
+const product=await publishedProduct('th','siliconepads');if(!product)return new Response(null,{status:404});
 ---
-<CatalogProductPage lang="th" slug="siliconepads"/>
+<CatalogProductPage lang="th" slug="siliconepads" {product}/>
 

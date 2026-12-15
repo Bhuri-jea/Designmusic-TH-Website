@@ -1,17 +1,21 @@
 ---
 import '../styles/global.css';
+import '../styles/scale-80.css';
 import '../styles/editorial.css';
 import '../styles/heading-layout.css';
 
 import Navbar from '../components/Navbar.svelte';
 import Footer from '../components/Footer.svelte';
 import { getOptionalSession } from '../lib/server/customer';
+import { getEnv } from '../lib/server/env';
+import { alternateLinks, canonicalHref, isPrivateRoute, siteOrigin } from '../lib/seo';
 
 interface Props {
   title: string;
   lang?: 'en' | 'ja' | 'zh-CN' | 'th';
   currentPath?: string;
   surface?: string;
+  noindex?: boolean;
 }
 
 const { pathname } = Astro.url;
@@ -20,6 +24,10 @@ const detected = ['ja', 'zh-CN', 'th'].includes(segments[0]) ? segments[0] : 'en
 const { title, lang = detected as Props['lang'], currentPath = pathname + Astro.url.search } = Astro.props;
 const route='/' + segments.filter((segment,index)=>!(index===0&&['ja','zh-CN','th'].includes(segment))).join('/');
 const surface=Astro.props.surface??(route==='/'?'home':route==='/product'?'catalog':route==='/about'?'about':route.startsWith('/admin')?'admin':route.startsWith('/profile')||['/login','/signup','/success','/cancel'].includes(route)?'account':'default');
+const origin = siteOrigin(getEnv);
+const canonical = canonicalHref(origin, pathname);
+const alternates = alternateLinks(origin, pathname);
+const noindex = Astro.props.noindex ?? isPrivateRoute(route);
 const session = await getOptionalSession(Astro.request);
 const navbarSession = session ? { user: { name: session.user?.name ?? null, image: session.user?.image ?? null } } : null;
 ---
@@ -32,6 +40,9 @@ const navbarSession = session ? { user: { name: session.user?.name ?? null, imag
     <meta name="viewport" content="width=device-width" />
     <link rel="icon" type="image/svg+xml" href="/favicon.png" />
     <meta name="generator" content={Astro.generator} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {!noindex && alternates.map(link => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title} | Design Music</title>
   </head>
   <body data-design-surface={surface} data-design-route={route} class="min-h-screen flex flex-col text-white antialiased selection:bg-white/20">
