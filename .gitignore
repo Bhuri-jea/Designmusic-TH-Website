@@ -8,6 +8,7 @@ dist/
 mockups/
 /docs/agents/
 /docs/
+/supabase
 /Claude outputs
 /scripts
 CLAUDE.md

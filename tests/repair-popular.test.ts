@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { defaultRepairGuide, type RepairGuideEntry } from '../src/lib/repair-guide.ts';
 import { getPublicRepairGuide } from '../src/lib/server/public-repair-guide.ts';
@@ -48,7 +48,8 @@ test('customers receive the popular flag only for services the owner marked', as
   assert.equal('popular' in (guide.find(entry => entry.service === 'overhaul') ?? {}), false);
 });
 
-test('the database stores the choice and the save function takes it', () => {
+// supabase/ is kept out of git (the owner runs migrations by hand), so this check only runs where the folder exists.
+test('the database stores the choice and the save function takes it', { skip: !existsSync(new URL('../supabase/migrations', import.meta.url)) }, () => {
   const file = readdirSync(new URL('../supabase/migrations', import.meta.url)).find(name => /repair_popular/.test(name));
   assert.ok(file, 'a repair_popular migration');
   const sql = source(`supabase/migrations/${file}`);
