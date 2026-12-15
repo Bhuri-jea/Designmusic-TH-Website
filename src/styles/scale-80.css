@@ -1,0 +1,9 @@
+/* Public pages render at 80% on PC and iPad (the same look as browser zoom 80%); phones keep 100%.
+   zoom also shrinks viewport units, so styles use --vw/--vh/--svh/--dvh instead of vw/vh/svh/dvh. */
+:root{--vw:1vw;--vh:1vh;--svh:1svh;--dvh:1dvh}
+@media (min-width:768px){
+  html{zoom:.8}
+  :root{--vw:1.25vw;--vh:1.25vh;--svh:1.25svh;--dvh:1.25dvh}
+  .min-h-screen{min-height:calc(100*var(--vh))}
+  .h-screen{height:calc(100*var(--vh))}
+}

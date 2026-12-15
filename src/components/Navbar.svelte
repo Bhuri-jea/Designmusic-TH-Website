@@ -217,7 +217,7 @@
 </nav>
 
 {#if isMenuOpen}
-  <dialog bind:this={menuDialog} oncancel={(event)=>{event.preventDefault();closeMenu();}} aria-label={t('flow.menu')} class="mobile-navigation-panel fixed inset-0 m-0 w-full max-w-none h-[100dvh] z-[60] max-h-[100dvh] overflow-y-auto bg-neutral-950 flex flex-col items-center justify-start py-20">
+  <dialog bind:this={menuDialog} oncancel={(event)=>{event.preventDefault();closeMenu();}} aria-label={t('flow.menu')} class="mobile-navigation-panel fixed inset-0 m-0 w-full max-w-none h-[calc(100*var(--dvh))] z-[60] max-h-[calc(100*var(--dvh))] overflow-y-auto bg-neutral-950 flex flex-col items-center justify-start py-20">
     <button class="absolute top-6 right-6 p-2 text-white hover:bg-white/10 rounded-sm" aria-label={t('flow.close')} onclick={toggleMenu}>
       <X class="h-8 w-8" />
     </button>
