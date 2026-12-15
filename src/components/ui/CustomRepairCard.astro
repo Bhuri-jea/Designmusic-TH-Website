@@ -9,12 +9,13 @@ interface Props {
   lang: Locale;
   group: 'saxophone' | 'bassoon' | 'clarinet' | 'other';
   canEdit: boolean;
+  order?: number;
 }
 
-const { entry, lang, group, canEdit } = Astro.props;
+const { entry, lang, group, canEdit, order } = Astro.props;
 const book = { en: 'Book appointment', th: 'ทำการจอง', ja: '予約する', 'zh-CN': '预约维修' };
 ---
-<div class="card">
+<div class="card" style={order === undefined ? undefined : `order:${order}`}>
   <div class="card-body">
     <h3 class="card-title text-2xl break-words">{entry.name}</h3>
     <RepairReference

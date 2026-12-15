@@ -66,3 +66,15 @@ export function repairGuideEditHref(lang: Locale, { instrument, service }: Repai
   const prefix = lang === 'th' ? '/th' : '';
   return prefix + '/admin/repair-guide?' + new URLSearchParams({ instrument, service });
 }
+
+// Lowest price first; a quote-only service (no price) goes last. Array.sort is stable, so equal prices keep their order.
+export function sortRepairByPrice<T extends { referencePriceThb: number | null }>(entries: readonly T[]): T[] {
+  const rank = (entry: T) => entry.referencePriceThb ?? Number.POSITIVE_INFINITY;
+  return [...entries].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+}
+
+// Position of a service among one instrument's services in a price-sorted guide; a missing service sorts after all of them.
+export function repairDisplayOrder(guide: readonly RepairSelection[], instrument: RepairInstrument, service: RepairService): number {
+  const index = guide.filter(entry => entry.instrument === instrument).findIndex(entry => entry.service === service);
+  return index === -1 ? 999 : index;
+}
