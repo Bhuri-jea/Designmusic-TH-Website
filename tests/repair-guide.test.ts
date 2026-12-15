@@ -30,7 +30,8 @@ test('repair defaults preserve all supported booking estimates and isolate custo
   assert.equal(entries.length, 17);
   assert.equal(entries.some(e => e.instrument === 'bassoon' && e.service === 'basic'), false);
   assert.deepEqual(entries.filter(e => e.instrument === 'baritone').map(e => e.referencePriceThb), [1500, 5250, 7500]);
-  assert.deepEqual(entries.find(e => e.instrument === 'tenor' && e.service === 'standard'), { ...entry, version: 1 });
+  // A row saved before the popular column existed keeps the saxophone Standard badge it always had.
+  assert.deepEqual(entries.find(e => e.instrument === 'tenor' && e.service === 'standard'), { ...entry, version: 1, popular: true });
   assert.equal(defaultRepairGuide().find(e => e.instrument === 'tenor' && e.service === 'standard')?.referencePriceThb, 4200);
   await assert.rejects(loadRepairGuide(async () => { throw new Error('offline'); }), /offline/);
   await assert.rejects(loadRepairGuide(async () => [{ ...entry, version: 1, referencePriceThb: -1 }]));

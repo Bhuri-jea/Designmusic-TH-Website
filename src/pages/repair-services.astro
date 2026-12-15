@@ -4,9 +4,10 @@ import Layout from '../layouts/Layout.astro';
 import RepairAvailability from '../components/ui/RepairAvailability.svelte';
 import { getPublicRepairGuide } from '../lib/server/public-repair-guide';
 import CustomRepairCard from '../components/ui/CustomRepairCard.astro';
+import PopularBadge from '../components/ui/PopularBadge.astro';
 import RepairReference from '../components/ui/RepairReference.astro';
 import SaxophoneReferencePicker from '../components/ui/SaxophoneReferencePicker.astro';
-import { isCustomRepairService, SAXOPHONE_REPAIR_INSTRUMENTS, repairBookingHref, repairGuideEditHref, repairDisplayOrder } from '../lib/repair-guide';
+import { isCustomRepairService, SAXOPHONE_REPAIR_INSTRUMENTS, repairBookingHref, repairGuideEditHref, repairDisplayOrder, isPopularRepair } from '../lib/repair-guide';
 import { requireAdmin } from '../lib/server/admin';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const saxophone = SAXOPHONE_REPAIR_INSTRUMENTS.find(instrument => instrument === Astro.url.searchParams.get('instrument')) ?? 'alto';
@@ -59,8 +60,9 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         <!-- Basic -->
-        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'basic') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'basic')}`}>
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'basic') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'basic')}`} data-popular={isPopularRepair(repairGuide, saxophone, 'basic') ? 'true' : 'false'}>
           <div class="card-body">
+            {isPopularRepair(repairGuide, saxophone, 'basic') && <PopularBadge lang="en" />}
             <h3 class="card-title text-2xl">Basic</h3>
             <RepairReference lang="en" class="text-white font-medium text-3xl my-4" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('en', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
@@ -75,9 +77,9 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         </div>)}
 
         <!-- Standard -->
-        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'standard') && (<div class="card bg-white text-black" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'standard')}`}>
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'standard') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'standard')}`} data-popular={isPopularRepair(repairGuide, saxophone, 'standard') ? 'true' : 'false'}>
           <div class="card-body relative">
-            <div class="self-end bg-black text-white px-3 py-1 rounded-full text-xs font-medium tracking-widest uppercase border border-white/20">Popular</div>
+            {isPopularRepair(repairGuide, saxophone, 'standard') && <PopularBadge lang="en" />}
             <h3 class="card-title text-2xl text-black">Standard</h3>
             <RepairReference lang="en" class="font-medium text-3xl my-4" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('en', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light">
@@ -95,8 +97,9 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         </div>)}
 
         <!-- Overhaul -->
-        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'overhaul')}`}>
+        {repairGuide.some(entry => entry.instrument === saxophone && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, saxophone, 'overhaul')}`} data-popular={isPopularRepair(repairGuide, saxophone, 'overhaul') ? 'true' : 'false'}>
           <div class="card-body">
+            {isPopularRepair(repairGuide, saxophone, 'overhaul') && <PopularBadge lang="en" />}
             <h3 class="card-title text-2xl">Overhaul</h3>
             <RepairReference lang="en" class="text-white font-medium text-3xl my-4" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('en', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
@@ -127,8 +130,9 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
         <!-- Standard -->
-        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'standard') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, 'bassoon', 'standard')}`}>
+        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'standard') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, 'bassoon', 'standard')}`} data-popular={isPopularRepair(repairGuide, 'bassoon', 'standard') ? 'true' : 'false'}>
           <div class="card-body">
+            {isPopularRepair(repairGuide, 'bassoon', 'standard') && <PopularBadge lang="en" />}
             <h3 class="card-title text-2xl">Standard</h3>
             <RepairReference lang="en" class="text-white font-medium text-3xl my-4" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('en', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
@@ -146,8 +150,9 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         </div>)}
 
         <!-- Overhaul -->
-        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, 'bassoon', 'overhaul')}`}>
+        {repairGuide.some(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul') && (<div class="card hover:border-white/40 transition-colors" style={`order:${repairDisplayOrder(repairGuide, 'bassoon', 'overhaul')}`} data-popular={isPopularRepair(repairGuide, 'bassoon', 'overhaul') ? 'true' : 'false'}>
           <div class="card-body">
+            {isPopularRepair(repairGuide, 'bassoon', 'overhaul') && <PopularBadge lang="en" />}
             <h3 class="card-title text-2xl">Overhaul</h3>
             <RepairReference lang="en" class="text-white font-medium text-3xl my-4" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('en', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">

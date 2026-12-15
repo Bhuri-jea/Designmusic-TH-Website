@@ -18,6 +18,7 @@ export type RepairGuideEntry = {
   names?: Partial<Record<Locale, string>>;
   visible?: boolean;
   deleted?: boolean;
+  popular?: boolean;
 };
 
 const basePrices = { basic: 1000, standard: 3500, overhaul: 5000 };
@@ -28,7 +29,11 @@ export function defaultRepairGuide(): RepairGuideEntry[] {
   return REPAIR_INSTRUMENTS.filter(instrument => instrument !== 'clarinet').flatMap(instrument => {
     const multiplier = instrument === 'tenor' ? 1.2 : instrument === 'baritone' ? 1.5 : 1;
     return REPAIR_SERVICES.filter(service => !(instrument === 'bassoon' && service === 'basic'))
-      .map(service => ({ instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0 }));
+      .map(service => ({
+        instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0,
+        // The saxophone Standard card has always carried the Popular badge, so it stays until the owner chooses otherwise.
+        ...((SAXOPHONE_REPAIR_INSTRUMENTS as readonly string[]).includes(instrument) && service === 'standard' ? { popular: true } : {}),
+      }));
   });
 }
 export const SAXOPHONE_REPAIR_INSTRUMENTS = ['soprano', 'alto', 'tenor', 'baritone'] as const;
@@ -77,4 +82,8 @@ export function sortRepairByPrice<T extends { referencePriceThb: number | null }
 export function repairDisplayOrder(guide: readonly RepairSelection[], instrument: RepairInstrument, service: RepairService): number {
   const index = guide.filter(entry => entry.instrument === instrument).findIndex(entry => entry.service === service);
   return index === -1 ? 999 : index;
+}
+
+export function isPopularRepair(guide: readonly (RepairSelection & { popular?: boolean })[], instrument: RepairInstrument, service: RepairService): boolean {
+  return guide.some(entry => entry.instrument === instrument && entry.service === service && entry.popular === true);
 }
