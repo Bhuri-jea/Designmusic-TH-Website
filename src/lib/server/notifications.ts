@@ -18,10 +18,10 @@ const bookingChangeCopy = {
  th: { rescheduledBuyer: 'เปลี่ยนเวลานัดหมายซ่อมแล้ว', rescheduledSeller: 'ลูกค้าเปลี่ยนเวลานัดหมายซ่อม', cancelledBuyer: 'ยกเลิกนัดหมายซ่อมแล้ว', cancelledSeller: 'ลูกค้ายกเลิกนัดหมายซ่อม', adminCancelledBuyer: 'ร้านยกเลิกนัดหมายซ่อมของคุณ', adminCancelledSeller: 'ร้านยกเลิกนัดหมายซ่อม', previous: 'เวลานัดหมายเดิม (กรุงเทพฯ)', reason: 'เหตุผลในการยกเลิก' },
 };
 const instrumentNames = {
- en: ['Soprano saxophone','Alto saxophone','Tenor saxophone','Baritone saxophone','Bassoon','Other'],
- ja: ['ソプラノサックス','アルトサックス','テナーサックス','バリトンサックス','ファゴット','その他'],
- 'zh-CN': ['高音萨克斯','中音萨克斯','次中音萨克斯','低音萨克斯','巴松管','其他'],
- th: ['โซปราโนแซกโซโฟน','อัลโตแซกโซโฟน','เทเนอร์แซกโซโฟน','บาริโทนแซกโซโฟน','บาสซูน','อื่น ๆ'],
+ en: ['Soprano saxophone','Alto saxophone','Tenor saxophone','Baritone saxophone','Bassoon','Clarinet','Other'],
+ ja: ['ソプラノサックス','アルトサックス','テナーサックス','バリトンサックス','ファゴット','クラリネット','その他'],
+ 'zh-CN': ['高音萨克斯','中音萨克斯','次中音萨克斯','低音萨克斯','巴松管','单簧管','其他'],
+ th: ['โซปราโนแซกโซโฟน','อัลโตแซกโซโฟน','เทเนอร์แซกโซโฟน','บาริโทนแซกโซโฟน','บาสซูน','คลาริเน็ต','อื่น ๆ'],
 };
 const serviceNames = {
  en: ['Basic','Standard','Overhaul','Assessment'],
@@ -134,7 +134,7 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   const customer = payload.customer as { name?: string; email?: string; contactName?:string; contactInformation?:string; contactPhone?:string; accountEmail?:string; repairServiceName?:string } | undefined;
   const at = new Date(String(payload.startAt));
   if (!Number.isFinite(at.getTime())) throw Error('invalid_notification_payload');
-  const instrument = instrumentNames[locale][['soprano','alto','tenor','baritone','bassoon','other'].indexOf(String(payload.instrument))] ?? payload.instrument;
+  const instrument = instrumentNames[locale][['soprano','alto','tenor','baritone','bassoon','clarinet','other'].indexOf(String(payload.instrument))] ?? payload.instrument;
   const service = customer?.repairServiceName ?? serviceNames[locale][['basic','standard','overhaul','assessment'].indexOf(String(payload.service))] ?? payload.service;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Bangkok' }).format(at);
   content = '<p>' + escape(payload.bookingId) + '</p><p>' + escape(c.time) + ': ' + escape(date) + '</p><p>' + escape(c.instrument) + ': ' + escape(instrument) + '</p><p>' + escape(c.service) + ': ' + escape(service) + '</p><p>' + escape(c.notes) + ': ' + escape(payload.notes) + '</p>';

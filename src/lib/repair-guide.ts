@@ -24,7 +24,8 @@ const basePrices = { basic: 1000, standard: 3500, overhaul: 5000 };
 
 // Version zero represents a legacy estimate with no saved override.
 export function defaultRepairGuide(): RepairGuideEntry[] {
-  return REPAIR_INSTRUMENTS.flatMap(instrument => {
+  // The clarinet only offers the services listed under Admin > Repair guide, never the built-in ones.
+  return REPAIR_INSTRUMENTS.filter(instrument => instrument !== 'clarinet').flatMap(instrument => {
     const multiplier = instrument === 'tenor' ? 1.2 : instrument === 'baritone' ? 1.5 : 1;
     return REPAIR_SERVICES.filter(service => !(instrument === 'bassoon' && service === 'basic'))
       .map(service => ({ instrument, service, referencePriceThb: basePrices[service] * multiplier, details: {}, version: 0 }));
