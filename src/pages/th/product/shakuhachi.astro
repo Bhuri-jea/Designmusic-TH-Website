@@ -1,6 +1,8 @@
 ---
 import CatalogProductPage from '../../../components/product/CatalogProductPage.astro';
+import {publishedProduct} from '../../../lib/server/catalog-public';
 export const prerender=false;
+const product=await publishedProduct('th','shakuhachi');if(!product)return new Response(null,{status:404});
 ---
-<CatalogProductPage lang="th" slug="shakuhachi"/>
+<CatalogProductPage lang="th" slug="shakuhachi" {product}/>
 
