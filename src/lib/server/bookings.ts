@@ -3,6 +3,7 @@ import { requireCustomer, type Customer } from './customer.ts';
 import { requireAdmin } from './admin.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { HttpError } from './http.ts';
+import { verifyTurnstile, visitorIp } from './turnstile.ts';
 import { filterGoogleCalendarAvailability, googleCalendarBusy } from './outbox.ts';
 import type { Locale } from '../catalog.ts';
 export type BookingRecord = { id: string; customerId: string; requestKey: string; fingerprint: string; startAt: string; endAt: string; instrument: string; service: string; serviceName?: string | null; notes: string; locale: Locale; status: string; createdAt: string; cancelledBy?: string | null; cancellationReason?: string | null };
@@ -10,6 +11,7 @@ type BookingRow = { id: string; customer_id: string; start_at: string; end_at: s
 export type BookingDependencies = {
   now: () => number;
   customer: (request: Request) => Promise<Customer>;
+  captcha?: (token: unknown, request: Request) => Promise<void>;
   rpc: <T>(name: string, args: Record<string, unknown>) => Promise<T>;
   select: <T>(table: string, filters: Record<string, string>) => Promise<T[]>;
   weeklyHours?: () => Promise<WeeklyBookingHours>;
@@ -17,15 +19,17 @@ export type BookingDependencies = {
   calendarAvailability?: (slots: BookingSlot[]) => Promise<BookingSlot[] | null>;
   calendarBusy?: (from: string, to: string) => Promise<Array<[string, string]> | null>;
 };
-export const bookingDependencies: BookingDependencies = { now: Date.now, customer: requireCustomer, rpc, select, weeklyHours: () => rpc<WeeklyBookingHours>('booking_weekly_hours', {}), dailyHours:()=>rpc<DailyBookingHours>('booking_date_hours',{}), calendarAvailability: filterGoogleCalendarAvailability, calendarBusy: (from, to) => googleCalendarBusy(from, to) };
+export const bookingDependencies: BookingDependencies = { now: Date.now, customer: requireCustomer, captcha: (token, request) => verifyTurnstile(token, visitorIp(request)), rpc, select, weeklyHours: () => rpc<WeeklyBookingHours>('booking_weekly_hours', {}), dailyHours:()=>rpc<DailyBookingHours>('booking_date_hours',{}), calendarAvailability: filterGoogleCalendarAvailability, calendarBusy: (from, to) => googleCalendarBusy(from, to) };
 function publicBooking(record: BookingRecord) {
   const { id, startAt, endAt, instrument, service, notes, locale, status, createdAt, cancelledBy, cancellationReason } = record;
   return { id, startAt, endAt, timeZone: BOOKING_TIME_ZONE, instrument, service, ...(record.serviceName ? {serviceName:record.serviceName} : {}), notes, locale, status, createdAt, cancelledBy: cancelledBy ?? null, cancellationReason: cancellationReason ?? null };
 }
 export async function createBooking(request: Request, body: Record<string, unknown>, deps = bookingDependencies) {
   const customer = await deps.customer(request);
+  const { captchaToken, ...booking } = body;
+  await deps.captcha?.(captchaToken, request);
   let validated;
-  try { validated = await validateBooking(body, deps.now(), { checkWindow: false }); }
+  try { validated = await validateBooking(booking, deps.now(), { checkWindow: false }); }
   catch { throw new HttpError(400, 'invalid_booking'); }
   const existingRequest = await deps.select<{ id: string }>('bookings', {
     customer_id: `eq.${customer.id}`, request_key: `eq.${validated.requestKey}`, limit: '1',
