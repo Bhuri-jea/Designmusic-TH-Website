@@ -8,7 +8,7 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
 export function emptyBlock(type: BlockType): Block {
   const base = { title: '', text: '', label: '', link: '' };
   if (type === 'hero' || type === 'story') return { type, image: '', alt: '', ...base };
-  if (type === 'offer') return { type, ...base };
+  if (type === 'offer') return { type, ...base, code: '' };
   if (type === 'products') return { type, title: '', slugs: [] };
   if (type === 'image') return { type, image: '', alt: '', link: '' };
   if (type === 'text') return { type, title: '', text: '' };
@@ -51,7 +51,7 @@ export function buildTemplate(id: TemplateId, locale: Locale, slugs: string[]): 
   const products = (title: string): Block[] => slugs.length ? [{ type: 'products', title, slugs: slugs.slice(0, 4) }] : [];
   if (id === 'sale') {
     const [subject, title, text, offer, terms, picks] = c.sale;
-    return { subject, design: { theme: 'sale', preheader: text, blocks: [{ type: 'hero', image: '/images/about6.jpg', alt: title, title, text, label: c.shop, link: '/product' }, { type: 'offer', title: offer, text: terms, label: '', link: '' }, ...products(picks), { type: 'button', label: c.all, link: '/product' }] } };
+    return { subject, design: { theme: 'sale', preheader: text, blocks: [{ type: 'hero', image: '/images/about6.jpg', alt: title, title, text, label: c.shop, link: '/product' }, { type: 'offer', title: offer, text: terms, label: '', link: '', code: '' }, ...products(picks), { type: 'button', label: c.all, link: '/product' }] } };
   }
   if (id === 'arrivals') {
     const [subject, title, text, fresh, madeTitle, made] = c.arrivals;

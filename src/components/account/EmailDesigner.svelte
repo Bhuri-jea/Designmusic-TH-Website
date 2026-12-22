@@ -4,6 +4,7 @@
   import { LABEL_MAX, MAX_BLOCKS, MAX_PRODUCTS, TEXT_MAX, THEMES, TITLE_MAX, designProblems, productCards, renderDesign, type Block, type BlockType, type Design, type ProductCard } from '../../lib/email-design';
   import { emptyBlock } from '../../lib/email-templates';
   import { shrinkForEmail } from '../../lib/shrink-image';
+  import type { DiscountRow } from '../../lib/discount';
   import type { Locale } from '../../lib/catalog';
 
   let { lang = 'en', design = $bindable(), subject = '', locale = 'en', showProblems = false } = $props<{ lang?: 'en' | 'th'; design: Design; subject?: string; locale?: Locale; showProblems?: boolean }>();
@@ -26,12 +27,14 @@
   const PROBLEMS = {
     title: say('Add a headline.', 'ใส่หัวข้อ'), text: say('Write something in this block.', 'ใส่ข้อความในบล็อกนี้'), image: say('Choose a picture.', 'เลือกรูปภาพ'),
     link: say('Choose where the click goes (web addresses must start with https://).', 'เลือกหน้าที่จะเปิดเมื่อกด (ที่อยู่เว็บต้องขึ้นต้นด้วย https://)'), label: say('Write the words on the button.', 'ใส่ข้อความบนปุ่ม'),
+    code: say('Choose a code from the list.', 'เลือกโค้ดจากรายการ'),
     products: say('Choose at least one product.', 'เลือกสินค้าอย่างน้อย 1 รายการ'), long: say('This text is too long.', 'ข้อความยาวเกินไป'),
   };
   const PAGES: [string, string][] = [['/product', say('All products', 'หน้าสินค้าทั้งหมด')], ['/repair-services', say('Repair services', 'หน้าบริการซ่อม')], ['/booking', say('Book a repair', 'หน้าจองคิวซ่อม')], ['/', say('Home page', 'หน้าแรก')]];
 
   type CatalogImage = { url: string };
   let catalog = $state<Partial<Record<Locale, ProductCard[]>>>({});
+  let codes = $state<DiscountRow[]>([]);
   let pictures = $state<string[]>([]);
   let catalogFailed = $state(false);
   let uploading = $state<number | null>(null);
@@ -56,7 +59,7 @@
       if (!pictures.length) pictures = [...new Set<string>(products.flatMap((product: { images?: CatalogImage[] }) => (product.images ?? []).map(image => image.url)))].filter(Boolean).slice(0, 40);
     } catch { catalogFailed = true; }
   }
-  onMount(() => { origin = window.location.origin; void loadCatalog(lang); });
+  onMount(() => { origin = window.location.origin; void loadCatalog(lang); void fetch('/api/admin/discounts', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject()).then(data => { codes = data.codes; }).catch(() => {}); });
   $effect(() => { viewLocale = locale; });
   $effect(() => { void loadCatalog(viewLocale); });
 
@@ -156,6 +159,11 @@
             {:else if catalogFailed}<p role="alert">{say('Products could not be loaded.', 'โหลดสินค้าไม่สำเร็จ')} <button type="button" class="btn btn-sm" onclick={() => loadCatalog(lang)}>{say('Try again', 'ลองอีกครั้ง')}</button></p>
             {:else}<BrandLoader label={say('Loading products…', 'กำลังโหลดสินค้า…')} />{/if}
           {/if}
+          {#if block.type === 'offer'}<label>{say('Discount code', 'โค้ดส่วนลด')}
+            <select bind:value={block.code}><option value="">{say('No code', 'ไม่ใส่โค้ด')}</option>
+              {#if block.code && !codes.some(row => row.code === block.code)}<option value={block.code}>{block.code}</option>{/if}
+              {#each codes.filter(row => row.state === 'ok' || row.state === 'not_started' || row.code === block.code) as row (row.id)}<option value={row.code}>{row.code} · {row.percent}%{row.endsOn ? ` · ${say('until', 'ถึง')} ${row.endsOn}` : ''}</option>{/each}</select></label>
+            <p class="help">{say('Shop links in this email will add the code to the cart for the member.', 'ลิงก์ไปหน้าร้านในอีเมลนี้จะใส่โค้ดในตะกร้าให้สมาชิกอัตโนมัติ')} <a href={lang === 'th' ? '/th/admin/discounts' : '/admin/discounts'} target="_blank">{say('Manage codes', 'จัดการโค้ด')}</a></p>{/if}
           {#if 'label' in block}<label>{block.type === 'button' ? say('Words on the button', 'ข้อความบนปุ่ม') : say('Words on the button (leave empty for no button)', 'ข้อความบนปุ่ม (เว้นว่างถ้าไม่ต้องการปุ่ม)')}<input maxlength={LABEL_MAX} bind:value={block.label} /></label>{/if}
           {#if 'link' in block}{@render linkField(block, block.type !== 'button' && !('label' in block && block.label))}{/if}
         </li>

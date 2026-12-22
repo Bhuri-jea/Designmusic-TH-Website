@@ -6,7 +6,7 @@ interface Props { lang?: 'en' | 'ja' | 'zh-CN' | 'th' }
 const { lang = 'en' } = Astro.props;
 const t = useTranslations(lang);
 ---
-<div id="page-loader" class="page-loader" hidden><BrandLoader size="lg" label={t('flow.loading')} /></div>
+<div id="page-loader" class="page-loader" popover="manual" hidden><BrandLoader size="lg" label={t('flow.loading')} /></div>
 <script>
   import { startPageLoader } from '../../lib/page-loader';
   const box = document.getElementById('page-loader');
@@ -14,7 +14,7 @@ const t = useTranslations(lang);
 </script>
 <style>
   /* pointer-events: none keeps the page usable if the next page never arrives. */
-  .page-loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgb(23 26 27 / .88); color: #f1eee4; pointer-events: none; }
+  .page-loader { position: fixed; inset: 0; z-index: 9999; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-items: center; background: rgb(23 26 27 / .88); color: #f1eee4; pointer-events: none; }
   .page-loader[hidden] { display: none; }
   :global(.admin-body) .page-loader { background: rgb(245 245 247 / .9); color: #1d1d1f; }
 </style>

@@ -1,0 +1,48 @@
+-- Run in the Supabase SQL Editor after migration 20261223000002_discount_codes.sql. Everything is rolled back.
+begin;
+do $$
+declare a uuid; b uuid; code uuid; o jsonb; again jsonb; key uuid := gen_random_uuid(); failed boolean; params jsonb; lines jsonb; full_lines jsonb; other uuid;
+begin
+ insert into public.customers(google_subject,email,name) values('discount-a','a@example.invalid','A') returning id into a;
+ insert into public.customers(google_subject,email,name) values('discount-b','b@example.invalid','B') returning id into b;
+ update public.catalog_products set lifecycle='published' where slug='saxophone-end-plug';
+ update public.inventory set on_hand=20,reserved=0,weight_grams=50,lifecycle='active',product_lifecycle='published',sales_mode='checkout' where sku='endplug-plain';
+ code := public.admin_save_discount_code(null,'TEST10',10,null,null,now()+interval '1 day',1,true,true,'fixture');
+ assert public.check_discount_code(' test10 ',a)->>'state'='ok','found whatever the letter case';
+ assert public.check_discount_code('NOPE99',a)->>'state'='not_found','unknown code';
+ params := jsonb_build_object('stockPolicy','pay_to_secure','expiresAt',extract(epoch from now()+interval '1 hour')::bigint,'fulfillmentMethod','ems_local','shippingCountry','TH','shippingAmount',5000,'estimatedWeightGrams',100,'discountCode','TEST10');
+ lines := '[{"sku":"endplug-plain","productId":"saxophone-end-plug","variant":"endplug-plain","options":{},"quantity":2,"name":"Plug","unitAmount":18000}]';
+ o := public.reserve_discounted_order('TEST10',10,a,key,'fp-1','thb',lines,41000,'th',params);
+ assert (o->>'amountTotal')::bigint=41000,'two plugs at 180 baht plus 50 baht shipping';
+ again := public.reserve_discounted_order('TEST10',10,a,key,'fp-1','thb',lines,41000,'th',params);
+ assert again->>'id'=o->>'id','a repeated request returns the same order';
+ assert (select count(*) from public.discount_redemptions where code_id=code)=1,'recorded once';
+ assert public.check_discount_code('TEST10',a)->>'state'='ok','an unpaid try does not lock the customer out of the code';
+ assert public.check_discount_code('TEST10',b)->>'state'='used_up','the last place is held while A pays';
+ failed:=false; begin perform public.reserve_discounted_order('TEST10',10,b,gen_random_uuid(),'fp-2','thb',lines,41000,'th',params); exception when sqlstate 'DC001' then failed:=true; end;
+ assert failed,'B cannot pass the limit';
+ perform public.attach_checkout_session((o->>'id')::uuid,'cs_fixture','https://checkout.stripe.com/x',to_timestamp((params->>'expiresAt')::bigint));
+ perform public.apply_stripe_event('evt_fixture','checkout.session.completed',(o->>'id')::uuid,'cs_fixture','thb',41000,'paid','{"recipient":{"name":"A"},"address":{"line1":"1","city":"Bangkok","postal_code":"10120","country":"TH"}}',now());
+ assert (select status from public.orders where id=(o->>'id')::uuid)='paid','the discounted total is accepted as paid in full';
+ assert (select sum(line_total) from public.order_items where order_id=(o->>'id')::uuid)=36000,'reports and revenue share read the discounted price';
+ perform public.admin_save_discount_code(code,'TEST10',10,null,null,null,5,true,true,'fixture');
+ assert public.check_discount_code('TEST10',a)->>'state'='already_used','once per customer after paying';
+ assert public.check_discount_code('TEST10',b)->>'state'='ok','B may use it now';
+ assert (select (c->>'uses')::int from jsonb_array_elements(public.admin_discount_codes()) c where c->>'code'='TEST10')=1,'the admin list counts the paid order';
+ failed:=false; begin perform public.reserve_discounted_order('TEST10',20,b,gen_random_uuid(),'fp-3','thb',lines,41000,'th',params); exception when sqlstate 'DC001' then failed:=true; end;
+ assert failed,'a percentage that no longer matches is refused';
+ perform public.admin_save_discount_code(code,'TEST10',10,null,null,now()-interval '1 minute',null,false,true,'fixture');
+ assert public.check_discount_code('TEST10',b)->>'state'='expired','expired';
+ perform public.admin_save_discount_code(code,'TEST10',10,null,now()+interval '1 hour',null,null,false,true,'fixture');
+ assert public.check_discount_code('TEST10',b)->>'state'='not_started','not started';
+ perform public.admin_save_discount_code(code,'TEST10',10,null,null,null,null,false,false,'fixture');
+ assert public.check_discount_code('TEST10',b)->>'state'='not_found','switched off';
+ failed:=false; begin perform public.admin_delete_discount_code(code); exception when foreign_key_violation then failed:=true; end;
+ assert failed,'a used code cannot be deleted';
+ other := public.admin_save_discount_code(null,'UNUSED',5,array['saxophone-end-plug'],null,null,null,true,true,'fixture');
+ failed:=false; begin perform public.admin_save_discount_code(null,'UNUSED',5,null,null,null,null,true,true,'fixture'); exception when unique_violation then failed:=true; end;
+ assert failed,'no two codes with the same name';
+ perform public.admin_delete_discount_code(other);
+ assert not has_function_privilege('anon','public.check_discount_code(text,uuid)','execute') and not has_table_privilege('authenticated','public.discount_codes','select'),'closed to browsers';
+end $$;
+rollback;

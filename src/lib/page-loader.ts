@@ -31,6 +31,7 @@ export function startPageLoader(box: HTMLElement, win: Window = window) {
     clearTimeout(showTimer);
     clearTimeout(giveUpTimer);
     win.removeEventListener('beforeunload', onBeforeUnload);
+    if (!box.hidden) box.hidePopover?.();
     box.hidden = true;
   }
   function show() {
@@ -38,6 +39,8 @@ export function startPageLoader(box: HTMLElement, win: Window = window) {
     win.addEventListener('beforeunload', onBeforeUnload);
     showTimer = setTimeout(() => {
       box.hidden = false;
+      // As a popover it also covers open dialogs such as the cart.
+      box.showPopover?.();
       giveUpTimer = setTimeout(hide, GIVE_UP_MS);
     }, SHOW_DELAY_MS);
   }

@@ -1,6 +1,7 @@
 // Promotional emails built from blocks. The admin preview and the real email use the same renderer,
 // so what the admin sees is what members get. Everything is tables and inline styles: mail apps ignore most CSS.
 import { formatPrice, type Locale } from './catalog.ts';
+import { normalizeCode } from './discount.ts';
 
 export const THEMES = ['classic', 'sale', 'night', 'fresh'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -12,7 +13,7 @@ export const LABEL_MAX = 40;
 
 export type HeroBlock = { type: 'hero'; image: string; alt: string; title: string; text: string; label: string; link: string };
 export type StoryBlock = Omit<HeroBlock, 'type'> & { type: 'story' };
-export type OfferBlock = { type: 'offer'; title: string; text: string; label: string; link: string };
+export type OfferBlock = { type: 'offer'; title: string; text: string; label: string; link: string; code: string };
 export type ProductsBlock = { type: 'products'; title: string; slugs: string[] };
 export type ImageBlock = { type: 'image'; image: string; alt: string; link: string };
 export type TextBlock = { type: 'text'; title: string; text: string };
@@ -21,11 +22,11 @@ export type Block = HeroBlock | StoryBlock | OfferBlock | ProductsBlock | ImageB
 export type BlockType = Block['type'];
 export type Design = { theme: Theme; preheader: string; blocks: Block[] };
 export type ProductCard = { slug: string; name: string; image: string; price: string | null; from: boolean; badge: string };
-export type ProblemCode = 'title' | 'text' | 'image' | 'link' | 'label' | 'products' | 'long';
+export type ProblemCode = 'title' | 'text' | 'image' | 'link' | 'label' | 'products' | 'long' | 'code';
 
 const FIELDS: Record<BlockType, string[]> = {
   hero: ['image', 'alt', 'title', 'text', 'label', 'link'], story: ['image', 'alt', 'title', 'text', 'label', 'link'],
-  offer: ['title', 'text', 'label', 'link'], products: ['title', 'slugs'], image: ['image', 'alt', 'link'], text: ['title', 'text'], button: ['label', 'link'],
+  offer: ['title', 'text', 'label', 'link', 'code'], products: ['title', 'slugs'], image: ['image', 'alt', 'link'], text: ['title', 'text'], button: ['label', 'link'],
 };
 const LIMITS: Record<string, number> = { image: 1000, alt: TITLE_MAX, title: TITLE_MAX, text: TEXT_MAX, label: LABEL_MAX, link: 1000 };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -44,6 +45,7 @@ export function blockProblem(block: Block): ProblemCode | null {
   if (block.type === 'text') return block.title.trim() || block.text.trim() ? null : 'text';
   if (block.type === 'button') return !block.label.trim() ? 'label' : safeAddress(block.link) ? null : 'link';
   if (block.type === 'image') return !safeImage(block.image) ? 'image' : block.link && !safeAddress(block.link) ? 'link' : null;
+  if (block.type === 'offer' && block.code && normalizeCode(block.code) !== block.code) return 'code';
   if (!block.title.trim()) return 'title';
   // A big banner works as a coloured panel without a picture; picture-beside-text needs one.
   if (block.type === 'story' && !block.image) return 'image';
@@ -58,9 +60,12 @@ export function validateDesign(input: unknown): Design | null {
   const { theme, preheader, blocks } = input;
   if (!(THEMES as readonly unknown[]).includes(theme) || typeof preheader !== 'string' || preheader.length > 150 || !Array.isArray(blocks) || !blocks.length || blocks.length > MAX_BLOCKS) return null;
   const clean: Block[] = [];
-  for (const raw of blocks) {
-    if (!isRecord(raw) || typeof raw.type !== 'string' || !Object.hasOwn(FIELDS, raw.type)) return null;
+  for (const given of blocks) {
+    if (!isRecord(given)) return null;
+    const raw = { ...given };
+    if (typeof raw.type !== 'string' || !Object.hasOwn(FIELDS, raw.type)) return null;
     const fields = FIELDS[raw.type as BlockType];
+    if (raw.type === 'offer' && raw.code === undefined) raw.code = '';
     if (Object.keys(raw).length !== fields.length + 1) return null;
     const block: Record<string, unknown> = { type: raw.type };
     for (const field of fields) {
@@ -93,10 +98,10 @@ export function productCards(rows: CatalogRow[], locale: Locale): ProductCard[] 
 }
 
 const WORDS = {
-  en: { shop: 'Shop', repair: 'Repair services', book: 'Book a repair', view: 'View', ask: 'Ask for price', from: 'From', why: 'You receive this email because you agreed to promotional emails from Design Music.', unsubscribe: 'Unsubscribe', tagline: 'Woodwind instruments, accessories and repair · Bangkok' },
-  th: { shop: 'สินค้า', repair: 'บริการซ่อม', book: 'จองคิวซ่อม', view: 'ดูสินค้า', ask: 'สอบถามราคา', from: 'เริ่มต้น', why: 'คุณได้รับอีเมลนี้เพราะยินยอมรับข่าวสารและโปรโมชันจาก Design Music', unsubscribe: 'ยกเลิกการรับอีเมล', tagline: 'เครื่องเป่าลมไม้ อุปกรณ์เสริม และงานซ่อม · กรุงเทพฯ' },
-  ja: { shop: '商品', repair: '修理サービス', book: '修理を予約', view: '商品を見る', ask: '価格はお問い合わせください', from: '最低価格', why: 'このメールは、Design Music からのお知らせ・プロモーションメールの受信に同意いただいた方にお送りしています。', unsubscribe: '配信停止', tagline: '木管楽器・アクセサリー・修理 · バンコク' },
-  'zh-CN': { shop: '商品', repair: '维修服务', book: '预约维修', view: '查看商品', ask: '价格请咨询', from: '最低', why: '您收到这封邮件，是因为您同意接收 Design Music 的促销邮件。', unsubscribe: '退订', tagline: '木管乐器、配件与维修 · 曼谷' },
+  en: { shop: 'Shop', repair: 'Repair services', book: 'Book a repair', view: 'View', code: 'Use this code at checkout', ask: 'Ask for price', from: 'From', why: 'You receive this email because you agreed to promotional emails from Design Music.', unsubscribe: 'Unsubscribe', tagline: 'Woodwind instruments, accessories and repair · Bangkok' },
+  th: { shop: 'สินค้า', repair: 'บริการซ่อม', book: 'จองคิวซ่อม', view: 'ดูสินค้า', code: 'ใช้โค้ดนี้ตอนชำระเงิน', ask: 'สอบถามราคา', from: 'เริ่มต้น', why: 'คุณได้รับอีเมลนี้เพราะยินยอมรับข่าวสารและโปรโมชันจาก Design Music', unsubscribe: 'ยกเลิกการรับอีเมล', tagline: 'เครื่องเป่าลมไม้ อุปกรณ์เสริม และงานซ่อม · กรุงเทพฯ' },
+  ja: { shop: '商品', repair: '修理サービス', book: '修理を予約', view: '商品を見る', code: 'ご注文時にこのコードをご利用ください', ask: '価格はお問い合わせください', from: '最低価格', why: 'このメールは、Design Music からのお知らせ・プロモーションメールの受信に同意いただいた方にお送りしています。', unsubscribe: '配信停止', tagline: '木管楽器・アクセサリー・修理 · バンコク' },
+  'zh-CN': { shop: '商品', repair: '维修服务', book: '预约维修', view: '查看商品', code: '结账时使用此优惠码', ask: '价格请咨询', from: '最低', why: '您收到这封邮件，是因为您同意接收 Design Music 的促销邮件。', unsubscribe: '退订', tagline: '木管乐器、配件与维修 · 曼谷' },
 } as const;
 
 const PALETTES: Record<Theme, { page: string; header: string; headerText: string; panel: string; panelText: string; accent: string; accentText: string; offer: string; offerText: string }> = {
@@ -109,8 +114,11 @@ const SERIF = "Georgia,'Times New Roman',serif";
 const SANS = "Arial,'Helvetica Neue','Noto Sans Thai',sans-serif";
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-export function addressFor(link: string, origin: string, locale: Locale) {
-  return link.startsWith('/') ? origin + (locale === 'en' ? '' : '/' + locale) + (link === '/' && locale !== 'en' ? '' : link) : link;
+export function addressFor(link: string, origin: string, locale: Locale, code = '') {
+  if (!link.startsWith('/')) return link;
+  const page = origin + (locale === 'en' ? '' : '/' + locale) + (link === '/' && locale !== 'en' ? '' : link);
+  // The site keeps the code and applies it in the cart, so members do not have to type it.
+  return code ? page + (page.includes('?') ? '&' : '?') + 'discount=' + code : page;
 }
 const imageAddress = (image: string, origin: string) => image.startsWith('/') ? origin + encodeURI(image) : image;
 
@@ -129,7 +137,8 @@ const paragraphs = (text: string, color: string, style: string) => text.trim().s
 type RenderInput = { design: Design; locale: Locale; origin: string; products: ProductCard[]; unsubscribeUrl: string };
 export function renderDesign({ design, locale, origin, products, unsubscribeUrl }: RenderInput): { html: string; text: string } {
   const p = PALETTES[design.theme], w = WORDS[locale];
-  const go = (link: string) => esc(addressFor(link, origin, locale));
+  const code = design.blocks.find((block): block is OfferBlock => block.type === 'offer' && !!block.code)?.code ?? '';
+  const go = (link: string) => esc(addressFor(link, origin, locale, code));
   const button = (label: string, link: string, bg: string = p.accent, color: string = p.accentText, align = 'center') =>
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}"${align === 'center' ? ' style="margin:0 auto"' : ''}><tr><td bgcolor="${bg}" style="border-radius:26px"><a href="${go(link)}" style="display:inline-block;padding:14px 30px;font:bold 16px ${SANS};color:${color};text-decoration:none">${esc(label)}</a></td></tr></table>`;
   const picture = (image: string, alt: string, link: string, width: number, style = '') => {
@@ -150,30 +159,32 @@ export function renderDesign({ design, locale, origin, products, unsubscribeUrl 
   const rows = design.blocks.map(block => {
     switch (block.type) {
       case 'hero':
-        say(block.title, block.text, block.label && `${block.label}: ${addressFor(block.link, origin, locale)}`);
+        say(block.title, block.text, block.label && `${block.label}: ${addressFor(block.link, origin, locale, code)}`);
         return (block.image ? row(picture(block.image, block.alt || block.title, block.link, 600), p.panel, '0') : '')
           + row(title(block.title, p.panelText, 36) + paragraphs(block.text, p.panelText, `font:17px/1.6 ${SANS};color:${p.panelText};text-align:center`) + (block.label ? '<div style="height:8px"></div>' + button(block.label, block.link) : ''), p.panel, '34px 32px 38px');
       case 'offer':
-        say(block.title, block.text, block.label && `${block.label}: ${addressFor(block.link, origin, locale)}`);
-        return row(`<div style="font:bold 40px/1.15 ${SANS};color:${p.offerText};text-align:center;margin:0 0 10px">${esc(block.title)}</div>` + paragraphs(block.text, p.offerText, `font:16px/1.6 ${SANS};color:${p.offerText};text-align:center`) + (block.label ? button(block.label, block.link, p.offerText, p.offer) : ''), p.offer, block.label ? '34px 28px' : '34px 28px 20px');
+        say(block.title, block.text, block.code && `${w.code}: ${block.code}`, block.label && `${block.label}: ${addressFor(block.link, origin, locale, code)}`);
+        return row(`<div style="font:bold 40px/1.15 ${SANS};color:${p.offerText};text-align:center;margin:0 0 10px">${esc(block.title)}</div>` + paragraphs(block.text, p.offerText, `font:16px/1.6 ${SANS};color:${p.offerText};text-align:center`)
+          + (block.code ? `<div style="text-align:center;font:14px ${SANS};color:${p.offerText};margin:0 0 ${block.label ? 20 : 14}px">${esc(w.code)}<br><span style="display:inline-block;margin-top:8px;padding:10px 24px;border:2px dashed ${p.offerText};border-radius:8px;font:bold 24px ${SANS};letter-spacing:2px">${esc(block.code)}</span></div>` : '')
+          + (block.label ? button(block.label, block.link, p.offerText, p.offer) : ''), p.offer, block.label ? '34px 28px' : '34px 28px 20px');
       case 'products': {
         const found = block.slugs.flatMap(slug => products.find(item => item.slug === slug) ?? []);
         if (!found.length) return '';
-        say(block.title, ...found.map(item => `${item.name} - ${item.price === null ? w.ask : (item.from ? w.from + ' ' : '') + item.price}\n${addressFor('/product/' + item.slug, origin, locale)}`));
+        say(block.title, ...found.map(item => `${item.name} - ${item.price === null ? w.ask : (item.from ? w.from + ' ' : '') + item.price}\n${addressFor('/product/' + item.slug, origin, locale, code)}`));
         const pairs = Array.from({ length: Math.ceil(found.length / 2) }, (_, i) => found.slice(i * 2, i * 2 + 2));
         return row((block.title ? title(block.title, '#222222', 26) : '') + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${pairs.map(pair => `<tr>${pair.map(card).join('')}${pair.length === 1 ? '<td width="50%"></td>' : ''}</tr>`).join('')}</table>`, '#ffffff', '28px 16px');
       }
       case 'story':
-        say(block.title, block.text, block.label && `${block.label}: ${addressFor(block.link, origin, locale)}`);
+        say(block.title, block.text, block.label && `${block.label}: ${addressFor(block.link, origin, locale, code)}`);
         return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="dm-stack" width="46%" valign="middle">${picture(block.image, block.alt || block.title, block.link, 252, 'border-radius:12px')}</td><td class="dm-stack dm-gap" width="54%" valign="middle" style="padding-left:24px">${title(block.title, '#222222', 24, 'left')}${paragraphs(block.text, '#222222', `font:15px/1.6 ${SANS};color:#444444`)}${block.label ? button(block.label, block.link, p.accent, p.accentText, 'left') : ''}</td></tr></table>`);
       case 'image':
-        say(block.alt, block.link && addressFor(block.link, origin, locale));
+        say(block.alt, block.link && addressFor(block.link, origin, locale, code));
         return row(picture(block.image, block.alt, block.link, 600), '#ffffff', '0');
       case 'text':
         say(block.title, block.text);
         return row((block.title ? title(block.title, '#222222', 26, 'left') : '') + paragraphs(block.text, '#222222', `font:16px/1.7 ${SANS};color:#333333`));
       case 'button':
-        say(`${block.label}: ${addressFor(block.link, origin, locale)}`);
+        say(`${block.label}: ${addressFor(block.link, origin, locale, code)}`);
         return row(button(block.label, block.link), '#ffffff', '14px 28px 30px');
     }
   }).join('');

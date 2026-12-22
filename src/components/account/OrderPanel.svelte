@@ -1,5 +1,6 @@
 <script lang="ts">
  import BrandLoader from '../ui/BrandLoader.svelte';
+ import { discountText } from '../../i18n/discount';
  import { announcePageLoading } from '../../lib/page-loader';
  import OrderSupport from './OrderSupport.svelte';
  import OrderFinancialStatus from './OrderFinancialStatus.svelte';
@@ -14,7 +15,7 @@
  import {serviceLabel} from '../../i18n/shipping';
  import {CheckoutError, canResumeOwnedOrder, isCheckoutOrderId, resumeHostedCheckout} from '../../lib/checkout-client';
  type Line = { name:string; sku?:string; variant?:string; options?:Record<string,string>; quantity:number; unitAmount:number };
- type Order = { id:string; status:string; currency:'usd'|'jpy'|'thb'; locale?:Locale; items:Line[]; createdAt:string; amountSubtotal?:number; shippingAmount?:number; amountTotal:number; paidStockShortage?:boolean; checkoutSessionId?:string|null; paymentSummary?:{method?:string|null;brand?:string|null;last4?:string|null}; fulfillmentMethod?:string; shipment?:{service?:string;trackingNumber?:string|null;trackingUrl?:string|null}|null; shippingCountry?:string;cancellationStatus?:string;cancellationReason?:string|null;refundStatus?:string|null;refundedAmount?:number };
+ type Order = { id:string; status:string; currency:'usd'|'jpy'|'thb'; locale?:Locale; items:Line[]; createdAt:string; amountSubtotal?:number; shippingAmount?:number; amountTotal:number; discount?:{code:string;percent:number;amount:number}|null; paidStockShortage?:boolean; checkoutSessionId?:string|null; paymentSummary?:{method?:string|null;brand?:string|null;last4?:string|null}; fulfillmentMethod?:string; shipment?:{service?:string;trackingNumber?:string|null;trackingUrl?:string|null}|null; shippingCountry?:string;cancellationStatus?:string;cancellationReason?:string|null;refundStatus?:string|null;refundedAmount?:number };
  let {lang,orderId,cancelled=false}=$props<{lang:Locale;orderId?:string|null;cancelled?:boolean}>();
  let state=$state('unknown'),order=$state<Order|null>(null),pending=$state(false),resuming=$state(false),resumeMessage=$state('');let active=true;
  const t=(key:string)=>ui[lang][key as keyof typeof ui.en] || ui.en[key as keyof typeof ui.en];
@@ -60,7 +61,7 @@
   <section aria-labelledby="order-summary-title" class="mt-12 bg-[#111415] border border-white/15 rounded-2xl p-5 sm:p-7 text-left">
    <h2 id="order-summary-title" class="font-serif text-2xl mb-5">{accountText(lang,'details')}</h2>
    <div class="space-y-4">{#each order.items as line (line.sku ?? line.name)}<article class="border-b border-white/10 pb-4"><div class="flex justify-between gap-4"><div class="min-w-0 break-words"><h3 class="font-medium">{line.name}</h3>{#if optionText(line)}<p class="text-sm text-neutral-400 mt-1">{accountText(lang,'option')}: {optionText(line)}</p>{/if}{#if line.sku}<p class="mt-1 break-all text-xs text-neutral-500">SKU: {line.sku}</p>{/if}</div><p class="shrink-0 font-medium">{money(line.unitAmount * line.quantity)}</p></div><dl class="mt-3 grid grid-cols-2 gap-y-1 text-sm text-neutral-300"><dt>{accountText(lang,'quantity')}</dt><dd class="text-right">{line.quantity}</dd><dt>{accountText(lang,'unitPrice')}</dt><dd class="text-right">{money(line.unitAmount)}</dd><dt>{accountText(lang,'lineTotal')}</dt><dd class="text-right">{money(line.unitAmount * line.quantity)}</dd></dl></article>{/each}</div>
-   <dl class="mt-5 space-y-2 text-sm"><div class="flex justify-between gap-4"><dt>{accountText(lang,'subtotal')}</dt><dd>{money(subtotal)}</dd></div><div class="flex justify-between gap-4"><dt>{accountText(lang,'shipping')}</dt><dd>{money(shipping)}</dd></div><div class="flex justify-between gap-4 border-t border-white/15 pt-3 text-base font-semibold"><dt>{state==='paid'?accountText(lang,'paidTotal'):accountText(lang,'total')}</dt><dd>{money(order.amountTotal)}</dd></div></dl>
+   <dl class="mt-5 space-y-2 text-sm"><div class="flex justify-between gap-4"><dt>{accountText(lang,'subtotal')}</dt><dd>{money(subtotal)}</dd></div>{#if order.discount}<div class="flex justify-between gap-4 text-neutral-300"><dt>{discountText(lang,'line',{code:order.discount.code})}</dt><dd>−{money(order.discount.amount)}</dd></div>{/if}<div class="flex justify-between gap-4"><dt>{accountText(lang,'shipping')}</dt><dd>{money(shipping)}</dd></div><div class="flex justify-between gap-4 border-t border-white/15 pt-3 text-base font-semibold"><dt>{state==='paid'?accountText(lang,'paidTotal'):accountText(lang,'total')}</dt><dd>{money(order.amountTotal)}</dd></div></dl>
    <div class="mt-5 border-t border-white/10 pt-4"><p class="text-sm"><span class="text-neutral-400">{accountText(lang,'paymentMethod')}:</span> {#if order.paymentSummary?.method}{order.paymentSummary.method}{#if order.paymentSummary.brand} · {order.paymentSummary.brand}{/if}{#if order.paymentSummary.last4} •••• {order.paymentSummary.last4}{/if}{:else}<span class="text-neutral-400">{accountText(lang,'paymentUnavailable')}</span>{/if}</p></div>
   </section>
  {/if}

@@ -9,6 +9,8 @@ import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { quoteShipping } from './shipping.ts';
 import { canStartCheckout } from '../quote-payment-window.ts';
 import type { OrderRecord } from './order-state.ts';
+import { requireDiscount } from './discounts.ts';
+import { applyDiscount } from '../discount.ts';
 type Country = NonNullable<Stripe.Checkout.SessionCreateParams['shipping_address_collection']>['allowed_countries'][number];
 type Sessions = {
     create: (params: Stripe.Checkout.SessionCreateParams, options: Stripe.RequestOptions) => Promise<Stripe.Checkout.Session>;
@@ -126,7 +128,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     requireCheckoutEnabled(credentials.live,deps.env);
     // Validate origin/destinations only after the authenticated checkout gate.
     let config = paymentConfig(deps.env, ['TH']);
-    if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId'].includes(k)) || !uuid(body.requestKey))
+    if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId','discountCode'].includes(k)) || !uuid(body.requestKey))
         throw new HttpError(400, 'invalid_checkout');
     let storefront:any=null,inventory:any[]=[];
     try{storefront=await deps.rpc('storefront_config',{});}catch{}
@@ -162,6 +164,16 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     const method=body.shippingMethod??(body.shippingCountry==='TH'?'ems_local':'epacket');
     const shipping=approved?{currency:quote.currency,amount:approved.shippingAmount,weightGrams:approved.weightGrams,method:approved.shippingService as 'ems_local'|'ems_world',country:approved.country,subtotal:quote.totalAmount,total:quote.totalAmount+approved.shippingAmount,fxMarginApplied:quote.currency!=='thb',referenceThbRate:approved.referenceThbRate??null,referenceFxDate:approved.referenceFxDate??null}:await (deps.shippingQuote??quoteShipping)(body.items,body.locale,body.shippingCountry,method,undefined,customer.shippingAddress);
     if(shipping.currency!==quote.currency||shipping.subtotal!==quote.totalAmount)throw new HttpError(409,'cart_price_changed');
+    // The code lowers each line's own price, so every later check (order total, Stripe, refunds) works on real line prices.
+    let lines=quote.lines,subtotal=quote.totalAmount;
+    let discount:{code:string;percent:number;amountOff:number}|null=null;
+    if(body.discountCode!==undefined){
+        if(approved)throw new HttpError(409,'discount_not_available');
+        const found=await requireDiscount(body.discountCode,customer.id,deps.rpc);
+        const reduced=applyDiscount(quote.lines,found);
+        if(!reduced.amountOff)throw new HttpError(409,'discount_no_items');
+        lines=reduced.lines;subtotal=reduced.subtotal;discount={code:found.code,percent:found.percent,amountOff:reduced.amountOff};
+    }
     const locale = body.locale as Locale;
     const prefix = locale === 'en' ? '' : `/${locale}`;
     const deliverySnapshot=!approved&&shipping.country!=='TH'?{
@@ -171,18 +183,20 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
             return [field,field==='country'?value.toUpperCase():value];
         })),
     }:null;
-    const fingerprint = await checkoutFingerprint(JSON.stringify(['pay-to-secure-v1',quote.fingerprint,shipping.country,shipping.method,shipping.amount,shipping.weightGrams,...(deliverySnapshot?[deliverySnapshot]:[])]), config.key);
+    const fingerprint = await checkoutFingerprint(JSON.stringify(['pay-to-secure-v1',quote.fingerprint,shipping.country,shipping.method,shipping.amount,shipping.weightGrams,...(deliverySnapshot?[deliverySnapshot]:[]),...(discount?[['discount',discount.code,discount.percent]]:[])]), config.key);
     const expiresAt=approved?Math.min(Math.floor(deps.now()/1000)+3600,Math.floor(Date.parse(approved.expiresAt)/1000)):Math.floor(deps.now()/1000)+3600;
     // A new quote must not be linked to an order that cannot open a provider session.
     if(approved&&!approved.orderId&&!canStartCheckout(expiresAt*1000,deps.now()))
         throw new HttpError(409,'shipping_quote_not_ready');
-    const order = await deps.rpc<OrderRecord>('reserve_order', {
+    let order: OrderRecord;
+    try { order = await deps.rpc<OrderRecord>(discount?'reserve_discounted_order':'reserve_order', {
+        ...(discount?{p_code:discount.code,p_percent:discount.percent}:{}),
         p_customer_id: customer.id,
         p_request_key: body.requestKey,
         p_fingerprint: fingerprint,
         p_currency: quote.currency,
-        p_lines: quote.lines,
-        p_amount_total: quote.totalAmount+shipping.amount,
+        p_lines: lines,
+        p_amount_total: subtotal+shipping.amount,
         p_locale: locale,
         p_checkout_parameters: {
             stockPolicy: 'pay_to_secure',
@@ -195,9 +209,15 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
             referenceThbRate:shipping.referenceThbRate??(quote.currency==='thb'?1:null),referenceFxDate:shipping.referenceFxDate??null,
             ...(deliverySnapshot?{shippingAddressSnapshot:deliverySnapshot.address,shippingRecipientSnapshot:deliverySnapshot.recipient}:{}),
             ...(approved?{shippingQuoteId:approved.id,shippingQuoteVersion:approved.version,shippingQuoteAddress:approved.address,shippingQuoteRecipient:approved.recipient}:{}),
+            ...(discount?{discountCode:discount.code,discountPercent:discount.percent,discountAmount:discount.amountOff}:{}),
             expiresAt,
         },
-    });
+    }); }
+    catch (error) {
+        // The code ran out or changed between the check and the order.
+        if (discount && error instanceof SupabaseRequestError && error.databaseCode === 'DC001') throw new HttpError(409, 'discount_changed');
+        throw error;
+    }
     if (order.customerId !== customer.id || order.requestKey !== body.requestKey || order.fingerprint !== fingerprint)
         throw new HttpError(409, 'checkout_conflict');
     if (order.cancellationStatus && order.cancellationStatus !== 'none' || !['pending','expired','failed'].includes(order.status))
@@ -239,7 +259,8 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
                 currency: order.currency,
                 unit_amount: item.unitAmount,
                 product_data: {
-                    name: item.name
+                    name: item.name,
+                    ...(discount&&quote.lines.some(line=>line.sku===item.sku&&line.unitAmount>item.unitAmount)?{description:`${discount.code} −${discount.percent}%`}:{})
                 },
             },
         })), ...(shipping.amount>0?[{quantity:1,price_data:{currency:order.currency,unit_amount:shipping.amount,product_data:{name:`${shipping.method==='flash'?'Flash Express':shipping.method==='ems_world'?'Thailand Post EMS World':shipping.method==='epacket'?'Thailand Post ePacket':'Thailand Post EMS'} shipping`}}}]:[])],
@@ -381,6 +402,7 @@ export function publicOrder(order: OrderRecord, paymentSummary: {method:string;b
         amountTotal: order.amountTotal,
         amountSubtotal: subtotal,
         shippingAmount: order.shippingAmount??order.checkoutParameters.shippingAmount??Math.max(0,order.amountTotal-subtotal),
+        discount:order.checkoutParameters.discountCode?{code:order.checkoutParameters.discountCode,percent:order.checkoutParameters.discountPercent??0,amount:order.checkoutParameters.discountAmount??0}:null,
         fulfillmentMethod:order.fulfillmentMethod??order.checkoutParameters.fulfillmentMethod??null,
         shippingCountry:order.checkoutParameters.shippingCountry??null,
         paymentSummary:order.status==='paid'?paymentSummary:null,
