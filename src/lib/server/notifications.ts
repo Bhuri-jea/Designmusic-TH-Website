@@ -1,6 +1,8 @@
 import { HttpError } from './http.ts';
 import { serviceLabel } from '../../i18n/shipping.ts';
 import { checkoutStartDeadline } from '../quote-payment-window.ts';
+import { bodyToHtml, bodyToText, SUBJECT_MAX, BODY_MAX } from '../marketing.ts';
+import { isUnsubscribeToken, unsubscribeLinks } from '../consent.ts';
 type Env = (name: string) => string | undefined;
 function escape(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -63,6 +65,27 @@ export function notification(topic: string, payload: Record<string, unknown>, en
  if (!from || /[\r\n]/.test(from) || !email(to)) throw new HttpError(503, 'transport_configuration_unavailable');
  const locale = typeof payload.locale === 'string' && payload.locale in copy ? payload.locale as keyof typeof copy : 'en';
  const c = copy[locale];
+ if (topic === 'marketing_email') {
+  const { subject, body, unsubscribeToken } = payload;
+  if (typeof subject !== 'string' || !subject.trim() || subject.length > SUBJECT_MAX || /[\r\n]/.test(subject)
+    || typeof body !== 'string' || !body.trim() || body.length > BODY_MAX || !isUnsubscribeToken(unsubscribeToken)) throw Error('invalid_notification_payload');
+  const links = unsubscribeLinks(safeOrigin(env), unsubscribeToken, locale);
+  const footer = {
+   en: 'You receive this email because you agreed to promotional emails from Design Music.',
+   th: 'คุณได้รับอีเมลนี้เพราะยินยอมรับข่าวสารและโปรโมชันจาก Design Music',
+   ja: 'このメールは、Design Music からのお知らせ・プロモーションメールの受信に同意いただいた方にお送りしています。',
+   'zh-CN': '您收到这封邮件，是因为您同意接收 Design Music 的促销邮件。',
+  }[locale];
+  const unsubscribe = { en: 'Unsubscribe', th: 'ยกเลิกการรับอีเมล', ja: '配信停止', 'zh-CN': '退订' }[locale];
+  const greeting = typeof payload.name === 'string' && payload.name.trim() && payload.name.length <= 100 ? '<p>' + escape(payload.name.trim()) + '</p>' : '';
+  return {
+   from, to,
+   subject: (payload.test === true ? '[Test] ' : '') + subject.trim(),
+   html: '<!doctype html><html lang="' + locale + '"><body>' + greeting + bodyToHtml(body) + '<hr><p style="color:#666;font-size:12px">' + escape(footer) + ' <a href="' + escape(links.page) + '">' + escape(unsubscribe) + '</a></p></body></html>',
+   text: bodyToText(body) + '\n\n--\n' + footer + '\n' + unsubscribe + ': ' + links.page,
+   headers: { 'List-Unsubscribe': '<' + links.oneClick + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  };
+ }
  const booking = topic === 'booking_buyer' || topic === 'booking_seller';
  const shippingQuoteBuyer = topic === 'shipping_quote_buyer';
  const shippingQuoteSeller = topic === 'shipping_quote_request_seller';

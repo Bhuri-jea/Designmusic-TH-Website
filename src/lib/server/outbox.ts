@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '../consent.ts';
 import { getEnv } from './env.ts';
 import { rpc, SupabaseRequestError } from './supabase.ts';
 import { HttpError, jsonResponse, errorResponse } from './http.ts';
@@ -149,6 +150,11 @@ async function sendEmail(job: Job, deps: OutboxDependencies, timeoutMs: number) 
  const key = deps.env('RESEND_API_KEY');
  if (!key) throw new HttpError(503, 'transport_configuration_unavailable');
  const message = notification(job.topic, job.payload, deps.env);
+ if (job.topic === 'marketing_email' && job.payload.test !== true) {
+  // The member may have unsubscribed (or the campaign been canceled) after it was queued.
+  const allowed = await bounded(() => deps.rpc<boolean>('marketing_token_opted_in', { p_token: job.payload.unsubscribeToken, p_campaign: job.payload.campaignId, p_terms_version: TERMS_VERSION }), timeoutMs);
+  if (allowed !== true) return;
+ }
  await bounded(async signal => {
   const response = await deps.fetch('https://api.resend.com/emails', {
    method: 'POST', redirect: 'manual', credentials: 'omit', signal,
@@ -203,6 +209,8 @@ export async function runScheduler(request: Request, deps = outboxDependencies, 
   if (request.headers.get('authorization') !== 'Bearer ' + secret) throw new HttpError(401, 'unauthorized');
   let payments: unknown;
   try { payments = await bounded(() => reconcile(), 25000); } catch { payments = { errors: 1 }; }
+  // Promotions whose time has come are queued first; a failure here must never block order and booking emails.
+  try { await bounded(() => deps.rpc('enqueue_due_marketing_campaigns', { p_terms_version: TERMS_VERSION }), 10000); } catch { /* the next run retries */ }
   const outbox = await dispatchOutbox(deps, { budgetMs: 70000, maxBatch: 5 });
   return jsonResponse({ payments, outbox });
  } catch (error) { return errorResponse(error); }
