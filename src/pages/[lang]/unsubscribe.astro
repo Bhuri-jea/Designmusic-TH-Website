@@ -1,0 +1,6 @@
+---
+import Unsubscribe from '../../components/pages/Unsubscribe.astro';
+const lang = Astro.params.lang;
+if (lang !== 'ja' && lang !== 'th' && lang !== 'zh-CN') return new Response(null, { status: 404 });
+---
+<Unsubscribe lang={lang} />

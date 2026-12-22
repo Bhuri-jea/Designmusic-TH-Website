@@ -4,10 +4,11 @@ import { subjectFromToken } from './identity.ts';
 
 type SessionLike = { user?: { name?: string | null; image?: string | null; email?: string | null }; googleSubject?: string; supabaseSubject?: string };
 export type ShippingAddress = { line1: string; line2: string; city: string; state: string; postal_code: string; country: string };
-type CustomerRow = { id: string; google_subject?: string; googleSubject?: string; email: string; name: string; phone: string | null; shipping_address?: ShippingAddress | null; shippingAddress?: ShippingAddress | null };
+type CustomerRow = { id: string; google_subject?: string; googleSubject?: string; email: string; name: string; phone: string | null; shipping_address?: ShippingAddress | null; shippingAddress?: ShippingAddress | null; terms_version?: string | null; terms_accepted_at?: string | null; marketing_opt_in?: boolean };
 type CustomerRpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-export type Customer = { id: string; googleSubject: string; email: string; name: string; phone: string | null; shippingAddress: ShippingAddress | null };
+export type Customer = { id: string; googleSubject: string; email: string; name: string; phone: string | null; shippingAddress: ShippingAddress | null;
+  termsVersion?: string | null; termsAcceptedAt?: string | null; marketingOptIn?: boolean };
 
 export async function getOptionalSession(request: Request): Promise<SessionLike | null> {
   try { const { getSession } = await import('auth-astro/server'); return await getSession(request) as SessionLike | null; } catch { return null; }
@@ -26,6 +27,9 @@ export function resolveCustomerRecord(value: unknown): Customer {
     name: row.name,
     phone: row.phone ?? null,
     shippingAddress: row.shipping_address ?? row.shippingAddress ?? null,
+    termsVersion: row.terms_version ?? null,
+    termsAcceptedAt: row.terms_accepted_at ?? null,
+    marketingOptIn: row.marketing_opt_in === true,
   };
 }
 

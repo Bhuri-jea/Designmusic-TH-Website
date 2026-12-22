@@ -5,8 +5,8 @@ type Lang = (typeof LANGS)[number];
 // Pages that exist in every language. The legal page exists only once, without a language prefix.
 const TRANSLATED_PAGES = ['/', '/about', '/product', '/repair-services', '/booking'] as const;
 const LEGAL_PAGES = ['/policies'] as const;
-const PRIVATE_ROUTE = /^\/(login|signup|profile|success|cancel|cart-cancelled|admin)(\/|$)/;
-const PRIVATE_AREAS = ['/admin', '/profile', '/login', '/signup', '/success', '/cancel', '/cart-cancelled'];
+const PRIVATE_ROUTE = /^\/(login|signup|profile|success|cancel|cart-cancelled|admin|consent|unsubscribe)(\/|$)/;
+const PRIVATE_AREAS = ['/admin', '/profile', '/login', '/signup', '/success', '/cancel', '/cart-cancelled', '/consent', '/unsubscribe'];
 
 export type AlternateLink = { hreflang: string; href: string };
 

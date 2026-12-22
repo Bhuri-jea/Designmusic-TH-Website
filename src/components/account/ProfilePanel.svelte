@@ -6,6 +6,8 @@
  import { localizedPath } from '../../utils/navigation';
  import type { Locale } from '../../lib/catalog';
  import AccountNav from './AccountNav.svelte';
+ import { consentCopy } from '../../i18n/consent';
+ import { consentPath } from '../../lib/consent';
 
  type ShippingAddress = { line1: string; line2: string; city: string; state: string; postal_code: string; country: string };
  let { lang, adminHref } = $props<{ lang: Locale; adminHref?: string }>();
@@ -25,15 +27,33 @@
   if (!res.ok) throw Error();
   return await res.json();
  }
+ let marketing = $state(false), marketingStatus = $state(''), marketingBusy = $state(false);
+ const cc = $derived(consentCopy[lang as keyof typeof consentCopy] ?? consentCopy.en);
+ async function setMarketing(value: boolean) {
+  marketingBusy = true; marketingStatus = '';
+  try {
+   const res = await fetch('/api/marketing', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marketing: value, locale: lang }) });
+   if (!res.ok) throw Error();
+   marketing = (await res.json()).consent?.marketingOptIn === true;
+   marketingStatus = cc.profileSaved;
+  } catch { marketing = !value; marketingStatus = cc.error; }
+  finally { marketingBusy = false; }
+ }
  function applyCustomer(data: any) {
   customer = data;
+  marketing = data.consent?.marketingOptIn === true;
   name = data.name;
   phone = data.phone ?? '';
   address = data.shippingAddress ?? { line1: '', line2: '', city: '', state: '', postal_code: '', country: '' };
  }
  async function loadProfile() {
   status = '';
-  try { applyCustomer((await load('/api/profile')).customer); }
+  try {
+   const data = (await load('/api/profile')).customer;
+   // A member who has not accepted the current terms is asked first (sessions that started before the consent page existed).
+   if (data.consent && !data.consent.termsAccepted) { window.location.replace(consentPath(lang, localizedPath('/profile', lang))); return; }
+   applyCustomer(data);
+  }
   catch { status = t('flow.unavailable'); }
  }
  onMount(() => { void loadProfile(); });
@@ -86,6 +106,12 @@
    </fieldset>
    <div class="flex flex-wrap items-center gap-4"><button class="btn btn-primary w-full sm:w-auto min-w-40" disabled={pending}>{pending ? t('flow.saving') : t('flow.save')}</button><p role="status" class="text-sm text-neutral-200">{status}</p></div>
   </form>
+  <fieldset class="rounded-xl border border-white/15 bg-[#1a1f20] p-4 sm:p-6 space-y-3 mt-6">
+   <legend class="font-serif text-2xl px-2">{cc.profileTitle}</legend>
+   <p class="text-sm text-neutral-300">{cc.profileHelp}</p>
+   <label class="flex items-center gap-3"><input class="h-5 w-5" type="checkbox" checked={marketing} disabled={marketingBusy} onchange={(e) => setMarketing(e.currentTarget.checked)} />{cc.profileToggle}</label>
+   <p role="status" class="text-sm text-neutral-200">{marketingStatus || (marketing ? cc.profileOn : cc.profileOff)}</p>
+  </fieldset>
  {:else if !status}<p role="status">{t('flow.loading')}</p>{:else}<p role="alert">{status}</p><button class="btn" onclick={loadProfile}>{t('flow.retry')}</button>{/if}
  </div>
 </div>

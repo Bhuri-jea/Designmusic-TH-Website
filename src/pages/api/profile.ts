@@ -2,6 +2,7 @@ import type { APIContext, APIRoute } from 'astro';
 import type { Customer, ShippingAddress } from '../../lib/server/customer.ts';
 import { isIsoCountryCode } from '../../lib/iso-countries.ts';
 import { requireCustomer, updateCustomerProfile } from '../../lib/server/customer.ts';
+import { consentSummary } from '../../lib/consent.ts';
 import { errorResponse, HttpError, jsonResponse, readSameOriginJson } from '../../lib/server/http.ts';
 
 type ProfileDependencies = {
@@ -12,7 +13,7 @@ type ProfileDependencies = {
 const dependencies: ProfileDependencies = { requireCustomer, updateProfile: updateCustomerProfile };
 
 function publicProfile(customer: Customer) {
-  return { id: customer.id, email: customer.email, name: customer.name, phone: customer.phone, shippingAddress: customer.shippingAddress };
+  return { id: customer.id, email: customer.email, name: customer.name, phone: customer.phone, shippingAddress: customer.shippingAddress, consent: consentSummary(customer) };
 }
 
 function parseShippingAddress(value: unknown): ShippingAddress | null {

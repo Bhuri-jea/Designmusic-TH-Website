@@ -1,0 +1,13 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ConsentPanel from '../account/ConsentPanel.svelte';
+interface Props { lang?: 'en' | 'ja' | 'th' | 'zh-CN' }
+const { lang = 'en' } = Astro.props;
+const titles = { en: 'Terms and preferences', ja: '規約と設定', th: 'ข้อตกลงและการตั้งค่า', 'zh-CN': '条款与偏好' };
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<Layout title={titles[lang]} lang={lang}>
+  <div class="max-w-xl mx-auto px-6 py-32 relative z-10 flex flex-col items-center justify-center min-h-[calc(70*var(--vh))] pl-1">
+    <ConsentPanel lang={lang} client:load />
+  </div>
+</Layout>

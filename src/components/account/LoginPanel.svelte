@@ -5,6 +5,7 @@
   import TurnstileWidget from '../ui/TurnstileWidget.svelte';
   import { turnstileSiteKey } from '../../lib/turnstile-client';
   import { safeCallback } from '../../utils/navigation';
+  import { consentPath, type ConsentLocale } from '../../lib/consent';
   import type { Locale } from '../../lib/catalog';
   let { lang = 'en', initialSignup = false } = $props<{ lang?: string; initialSignup?: boolean }>();
   let profilePath = $derived(['ja', 'th', 'zh-CN'].includes(lang) ? '/' + lang + '/profile' : '/profile');
@@ -19,6 +20,8 @@
   let captchaToken = $state('');
   let captcha = $state<{ reset: () => void } | undefined>();
   let returnPath = $state('');
+  // Every sign-in passes the consent page first; it forwards at once when the member already accepted the current terms.
+  const afterSignIn = () => consentPath((['ja', 'th', 'zh-CN'].includes(lang) ? lang : 'en') as ConsentLocale, returnPath || profilePath);
   const runtimeSignIn = signIn as unknown as (provider: string, options: Record<string, string | boolean>) => Promise<Response | void>;
 
   onMount(() => {
@@ -40,7 +43,7 @@
   async function googleLogin() {
     busy = true;
     status = copy.busy;
-    try { await runtimeSignIn('google', { callbackUrl: returnPath || profilePath, redirect: true }); }
+    try { await runtimeSignIn('google', { callbackUrl: afterSignIn(), redirect: true }); }
     catch { status = copy.unavailable; }
     finally { busy = false; }
   }
@@ -61,7 +64,7 @@
         switchMode(false);
         status = copy.sent;
       } else {
-        const response = await runtimeSignIn('credentials', { email, password, redirect: false, callbackUrl: returnPath || profilePath });
+        const response = await runtimeSignIn('credentials', { email, password, redirect: false, callbackUrl: afterSignIn() });
         if (response instanceof Response) status = copy.invalid;
       }
     } catch { status = copy.unavailable; }

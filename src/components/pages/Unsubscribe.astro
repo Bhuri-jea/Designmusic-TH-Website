@@ -1,0 +1,13 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import UnsubscribePanel from '../account/UnsubscribePanel.svelte';
+interface Props { lang?: 'en' | 'ja' | 'th' | 'zh-CN' }
+const { lang = 'en' } = Astro.props;
+const titles = { en: 'Unsubscribe', ja: '配信停止', th: 'ยกเลิกรับอีเมล', 'zh-CN': '退订' };
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+---
+<Layout title={titles[lang]} lang={lang}>
+  <div class="max-w-xl mx-auto px-6 py-32 relative z-10 flex flex-col items-center justify-center min-h-[calc(70*var(--vh))] pl-1">
+    <UnsubscribePanel lang={lang} client:load />
+  </div>
+</Layout>
