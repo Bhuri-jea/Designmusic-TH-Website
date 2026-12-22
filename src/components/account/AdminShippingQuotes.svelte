@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import { onMount } from 'svelte';
  import { serviceLabel } from '../../i18n/shipping';
  type Locale='en'|'th';
@@ -22,7 +23,7 @@
 </script>
 
 <section class="admin-quotes" aria-labelledby="admin-shipping-title"><h2 id="admin-shipping-title">{t('title')}</h2>
- {#if quotes===null}<p role="status">{t('loading')}</p>{:else if !quotes.length}<p>{error==='unavailable'?t('unavailable'):t('empty')}</p>{#if error==='unavailable'}<button class="action" onclick={load}>{t('retry')}</button>{/if}
+ {#if quotes===null}<BrandLoader label={t('loading')} />{:else if !quotes.length}<p>{error==='unavailable'?t('unavailable'):t('empty')}</p>{#if error==='unavailable'}<button class="action" onclick={load}>{t('retry')}</button>{/if}
  {:else}{#snippet quoteCard(q:Quote)}<article class="quote"><div class="head"><h3>{q.customerName||'—'}</h3><span class="badge">{q.status==='cancelled'?(lang==='th'?'ยกเลิกแล้ว':'Cancelled'):inactive(q)?t('expired'):t(q.status)}</span></div><p>{t('email')}: {q.customerEmail||'—'}</p><p>{t('country')}: {q.country} · {t('weight')}: {(q.weightGrams/1000).toLocaleString(lang,{maximumFractionDigits:2})} kg</p><p>{t('expires')}: {date(q.expiresAt)}</p>
   <div class="address"><strong>{t('address')}</strong><p>{q.address.line1}{q.address.line2?', '+q.address.line2:''}<br/>{q.address.city}{q.address.state?', '+q.address.state:''} {q.address.postal_code}<br/>{q.address.country}</p></div>
   <div class="rows">{#each q.items as item}<div class="row"><span>{item.name} × {item.quantity}</span><span>{money(item.unitAmount*item.quantity,q.currency)}</span></div>{/each}<div class="row"><span>{t('subtotal')}</span><span>{money(q.amountSubtotal,q.currency)}</span></div><div class="row"><span>{serviceLabel(lang,q.shippingService||(q.country==='TH'?'ems_local':'ems_world'))}</span><span>{money(q.shippingAmount,q.currency)}</span></div><div class="row total"><strong>{t('total')}</strong><strong>{money(q.amountTotal,q.currency)}</strong></div></div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from 'svelte';
   import { hasValidShippingPricePrecision, parseShippingRateTable, reconcileShippingRateDrafts, type ShippingRateRowDraft } from '../../lib/admin-drafts';
   import { adminText, type AdminLocale } from '../../lib/admin-ui-i18n';
@@ -60,7 +61,8 @@
     if (!countries.includes(intlCountry) || intlCountry === 'TH') intlCountry = countries.includes('JP') ? 'JP' : countries.find(code => code !== 'TH') ?? '';
     return true;
   }
-  onMount(() => { void load(); });
+  let loading = $state(true);
+  onMount(() => { void load().finally(() => { loading = false; }); });
   function addBand(key: string, maxKg: number | string, price: string) {
     const nextGrams = Math.max(0, ...(rates[key] ?? []).map(row => row.maxGrams)) + 100;
     const maxGrams = String(maxKg).trim() ? Math.round(Number(maxKg) * 1000) : nextGrams;
@@ -125,6 +127,7 @@
 
 <section class="admin-shipping space-y-8" aria-labelledby="shipping-title">
   <div class="flex flex-wrap items-end justify-between gap-4"><div><h1 id="shipping-title" class="font-serif text-4xl">{t('shippingTitle')}</h1></div><button type="button" class="btn" disabled={saving} onclick={() => void load()}>{t('reload')}</button></div>
+  {#if loading}<BrandLoader label={lang === 'th' ? 'กำลังโหลด…' : 'Loading…'} />{/if}
   <aside class="rounded-2xl border border-white/10 bg-white/5 p-4" aria-labelledby="fx-title">
     <h2 id="fx-title" class="font-medium">{t('rateSource')}</h2>
     {#if fx}<p class="mt-2">1 USD = ฿{Number(fx.usdThb).toFixed(4)} · 1 JPY = ฿{Number(fx.jpyThb).toFixed(5)}</p><p class="mt-1 text-sm text-neutral-400">{t('rateDate')}: {fx.date} · {t('rateProvider')}: {fx.source}</p>{:else if fxFailed}<p class="mt-2 text-amber-200">{t('rateUnavailable')}</p>{/if}

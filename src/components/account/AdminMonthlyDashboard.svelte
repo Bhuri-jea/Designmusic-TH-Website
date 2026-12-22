@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount,untrack } from 'svelte';
   import AdminRefundAllocation from './AdminRefundAllocation.svelte';
   import type { AdminLocale } from '../../lib/admin-ui-i18n';
@@ -7,7 +8,7 @@
   let seenVersion=0;
   $effect(()=>{if(refreshVersion!==seenVersion){seenVersion=refreshVersion;untrack(()=>{void load();});}});
   let bahtSummary = $state<BahtSummary|null>(null);
-  let month = $state(''), rows = $state<Summary[]>([]), loading = $state(false), error = $state(''), requestNo = 0;
+  let month = $state(''), rows = $state<Summary[]>([]), loading = $state(true), error = $state(''), requestNo = 0;
   const labels = {
     en: { missingDate: 'paid orders have no payment date and are excluded from monthly totals until repaired (all dates).', title: 'Monthly sales', month: 'Month (Bangkok time)', reload: 'Reload summary', paid: 'Paid orders', net: 'Merchandise sales after refunds', shipping: 'Shipping collected', refunded: 'Refunds', refundedOrders: 'Orders refunded', shippingRefunded: 'Shipping refunded', provisional: 'refunds need merchandise/shipping allocation. Merchandise net is provisional.', estimated: 'paid dates were estimated for older orders.', note: 'Payments and successful refunds are counted in the month they occurred, in Bangkok time. Shipping is separate. This is a sales summary, not profit, tax totals or bank settlement.', error: 'Could not load the summary. Check the required database migration and try again.', loading: 'Loading…', currency: 'Currency' },
     th: { missingDate: 'คำสั่งซื้อที่ชำระแล้วไม่มีวันที่ชำระ จึงไม่รวมในยอดรายเดือน (นับทุกช่วงเวลา)', title: 'ยอดขายรายเดือน', month: 'เดือน (เวลาประเทศไทย)', reload: 'โหลดสรุปใหม่', paid: 'คำสั่งซื้อที่ชำระแล้ว', net: 'ยอดขายสินค้า หลังหักคืนเงิน', shipping: 'ค่าจัดส่งที่รับ', refunded: 'คืนเงิน', refundedOrders: 'คำสั่งซื้อที่คืนเงิน', shippingRefunded: 'ค่าจัดส่งที่คืน', provisional: 'รายการคืนเงินยังไม่แยกค่าสินค้าและค่าจัดส่ง ยอดขายสุทธิจึงยังไม่สมบูรณ์', estimated: 'รายการเดิมใช้วันที่ชำระเงินโดยประมาณ', note: 'นับการชำระเงินและคืนเงินสำเร็จตามเดือนที่เกิดรายการในเวลาประเทศไทย แยกค่าจัดส่งออกจากยอดสินค้า เป็นสรุปยอดขาย ไม่ใช่กำไร ภาษี หรือยอดเงินเข้าธนาคาร', error: 'โหลดสรุปไม่ได้ โปรดตรวจสอบ migration ฐานข้อมูลแล้วลองอีกครั้ง', loading: 'กำลังโหลด…', currency: 'สกุลเงิน' },
@@ -43,7 +44,7 @@
   </div>
   <p class="mt-3 text-sm text-neutral-300">{t.note}</p>
   {#if rows.length}<p class="mt-4 text-lg font-medium">{t.paid}: {totalPaidOrders}</p>{/if}
-  <p role="status" aria-live="polite" class="mt-3 text-amber-200">{loading ? t.loading : error}</p>
+  {#if loading}<BrandLoader label={t.loading} />{:else}<p role="status" aria-live="polite" class="mt-3 text-amber-200">{error}</p>{/if}
   {#if bahtSummary}
     <article class="mt-3 rounded-xl border border-white/15 bg-black/20 p-4 md:p-6">
       <p class="mt-2 text-sm text-neutral-300">{bt.estimate}</p>

@@ -1,4 +1,6 @@
 <script lang="ts">
+ import BrandLoader from './ui/BrandLoader.svelte';
+  import { announcePageLoading } from '../lib/page-loader';
   import { ShoppingCart, Menu, X, Globe, User } from 'lucide-svelte';
   import { cart } from '../store/cart.svelte';
   import { ui, defaultLang } from '../i18n/ui';
@@ -100,6 +102,7 @@
     try {
       if(!shippingQuote||shippingStatus)throw new CheckoutError(shippingStatus||'shipping_unavailable');
       const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
+      announcePageLoading();
       window.location.assign(url);
     } catch (err) {
       const code=err instanceof CheckoutError?err.code:err instanceof Error?err.message:'';
@@ -301,7 +304,7 @@
           {#if shippingCountry==='TH'&&pickupEnabled}<label class="flex items-center gap-3 text-sm text-neutral-200"><input type="checkbox" class="checkbox checkbox-sm" bind:checked={pickupSelected}/>{t('cart.pickup')}</label>{/if}
           {#if shippingCountry==='TH'&&pickupSelected}<WorkshopLocation lang={lang as Locale}/>{/if}
           {#if international}
-            {#if !profileLoaded}<p class="text-sm text-neutral-300" role="status">{t('cart.profileLoading')}</p>
+            {#if !profileLoaded}<BrandLoader label={t('cart.profileLoading')} />
             {:else if profileLoginRequired}<p class="text-sm text-amber-200" role="alert">{t('cart.shippingQuoteLogin')} <a class="underline" href={profileLink()}>{t('flow.login')}</a></p>
             {:else if profileError}<p class="text-sm text-amber-200" role="alert">{t('cart.profileUnavailable')} <button class="underline" onclick={loadProfile}>{t('flow.retry')}</button></p>
             {:else}<fieldset disabled={savingAddress} class="address-form min-w-0 space-y-3 border-t border-white/10 pt-4">

@@ -1,4 +1,6 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
+ import { announcePageLoading } from '../../lib/page-loader';
  import OrderSupport from './OrderSupport.svelte';
  import OrderFinancialStatus from './OrderFinancialStatus.svelte';
  import WorkshopLocation from '../ui/WorkshopLocation.svelte';
@@ -26,7 +28,7 @@
  async function resumePayment(){
   if(resuming||pending||state!=='pending'||!isCheckoutOrderId(orderId)||!order||order.id!==orderId||!canResumeOwnedOrder(order))return;
   resuming=true;resumeMessage='';
-  try{window.location.assign(await resumeHostedCheckout(orderId));}
+  try{const url=await resumeHostedCheckout(orderId);announcePageLoading();window.location.assign(url);}
   catch(error){
    const code=error instanceof CheckoutError?error.code:'checkout_unavailable';
    if(code==='sign_in_required'){order=null;state='signInRequired';}
@@ -45,7 +47,7 @@
 {/snippet}
 <div class="max-w-3xl mx-auto px-6 py-10 md:py-16 relative z-10">
  <section class="text-center"><div class="flex justify-center mb-4"><div class="p-3 rounded-full bg-white/5 border border-white/10"><svg viewBox="0 0 24 24" aria-hidden="true" class="w-8 h-8"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/>{#if state==='paid'}<path d="M8 12.5l2.5 2.5 5.5-6" fill="none" stroke="currentColor" stroke-width="1.7"/>{:else}<path d="M12 6v7m0 4v1" stroke="currentColor" stroke-width="1.7"/>{/if}</svg></div></div>
-  <h1 class="font-serif text-3xl md:text-4xl mb-3">{t('flow.payment')}</h1><p class="text-lg text-neutral-300 mb-4" role="status">{pending?t('flow.loading'):cancelled?t('flow.cancelled'):order?.cancellationStatus==='cancelled'?t(order.refundStatus==='succeeded'?'flow.refunded':'flow.cancelledOrder'):t('flow.'+state)}</p>
+  <h1 class="font-serif text-3xl md:text-4xl mb-3">{t('flow.payment')}</h1><p class="text-lg text-neutral-300 mb-4" role="status">{#if pending&&order}<BrandLoader size="inline" label={t('flow.loading')} />{:else if !pending}{cancelled?t('flow.cancelled'):order?.cancellationStatus==='cancelled'?t(order.refundStatus==='succeeded'?'flow.refunded':'flow.cancelledOrder'):t('flow.'+state)}{/if}</p>{#if pending&&!order}<BrandLoader label={t('flow.loading')} />{/if}
   {#if order}<p class="mb-4 text-sm text-neutral-200" role="status">{statusText(order.status)}</p>{:else if cancelled&&isCheckoutOrderId(orderId)&&state==='unknown'}<p class="mb-4 text-sm text-neutral-300" role="status">{t('flow.unknown')}</p>{:else if cancelled&&isCheckoutOrderId(orderId)&&state==='unavailable'}<p class="mb-4 text-sm text-amber-100" role="status">{t('flow.unavailable')}</p>{/if}
   {#if order}<p class="break-all text-sm text-neutral-400 mb-5">{accountText(lang,'orderId')}: {order.id}</p><OrderFinancialStatus {order} {lang}/>{/if}
   {#if cancelled&&state==='pending'&&order&&!canResumeOwnedOrder(order)}<p class="mx-auto mb-5 max-w-xl text-sm text-amber-100" role="status">{t('flow.resumeUnavailable')}</p>{/if}

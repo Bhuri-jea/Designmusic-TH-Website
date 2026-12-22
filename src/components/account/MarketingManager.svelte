@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from 'svelte';
   import { AUDIENCES, BODY_MAX, SUBJECT_MAX, type Audience } from '../../lib/marketing';
 
@@ -158,7 +159,7 @@
 
   <section class="space-y-4" aria-labelledby="campaigns-title">
     <h2 id="campaigns-title" class="font-serif text-2xl">{t('campaigns')}</h2>
-    {#if loading}<p>{t('loading')}</p>
+    {#if loading}<BrandLoader label={t('loading')} />
     {:else if failed}<p role="alert">{t('unavailable')}</p><button class="btn" onclick={load}>{t('retry')}</button>
     {:else if !campaigns.length}<p class="text-neutral-400">{t('none')}</p>
     {:else}

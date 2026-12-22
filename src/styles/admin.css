@@ -11,6 +11,7 @@
   --admin-radius: 18px;
 }
 .admin-body {
+  --dm-loader-accent: #8f7030;
   margin: 0;
   min-width: 320px;
   background: var(--admin-bg);

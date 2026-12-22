@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import {onMount} from 'svelte';
  import './catalog-editor.css';
  import CatalogLayoutEditor from './CatalogLayoutEditor.svelte';
@@ -10,7 +11,7 @@
  const languageNames:Record<string,string>={en:'English',th:'ภาษาไทย',ja:'日本語','zh-CN':'中文'};
  const say=(english:string,thai:string)=>lang==='th'?thai:english;
  let list=$state<any[]>([]),selected=$state<any>(null),collections=$state<any[]>([]);
- let query=$state(''),filter=$state(''),categoryName=$state(''),busy=$state(false),message=$state(''),lastSaved=$state('');
+ let query=$state(''),filter=$state(''),categoryName=$state(''),busy=$state(false),listLoading=$state(true),message=$state(''),lastSaved=$state('');
  let previewPanel=$state<{open:()=>Promise<void>}|undefined>();
  let listRequest=0;
  const serialized=$derived(selected?JSON.stringify(selected):'');
@@ -102,7 +103,7 @@
  function addReview(){selected.presentation.reviews=[...selected.presentation.reviews,{name:'',rating:5,impression:''}];}
  function move<T>(items:T[],index:number,direction:-1|1){const target=index+direction;if(target<0||target>=items.length)return items;const next=[...items];[next[index],next[target]]=[next[target],next[index]];return next;}
  function preventNumberArrow(event:KeyboardEvent){if(['ArrowUp','ArrowDown'].includes(event.key))event.preventDefault();}
- onMount(()=>{const beforeUnload=(event:BeforeUnloadEvent)=>{if(dirty){event.preventDefault();event.returnValue='';}};addEventListener('beforeunload',beforeUnload);Promise.all([loadList(),loadCollections()]).catch(error=>message=friendlyError((error as Error).message));return()=>removeEventListener('beforeunload',beforeUnload);});
+ onMount(()=>{const beforeUnload=(event:BeforeUnloadEvent)=>{if(dirty){event.preventDefault();event.returnValue='';}};addEventListener('beforeunload',beforeUnload);Promise.all([loadList(),loadCollections()]).catch(error=>message=friendlyError((error as Error).message)).finally(()=>listLoading=false);return()=>removeEventListener('beforeunload',beforeUnload);});
 </script>
 
 <section class="catalog-editor space-y-6">
@@ -117,7 +118,7 @@
    </div>
    <div class="catalog-product-list">
    {#each list as product}<button class="product-row" class:selected={selected?.id===product.id} aria-current={selected?.id===product.id?'page':undefined} disabled={busy} onclick={()=>open(product.id)}><strong>{product.catalog_product_translations?.find((row:any)=>row.locale===lang)?.name||product.slug}</strong><small>{product.slug} · {statusLabel(product.lifecycle)}</small>{#if product.collection_slug}<span class="category-tag">{categoryLabel(product.collection_slug)}</span>{/if}</button>{/each}
-   {#if !busy&&!list.length}<p>{say('No products found.','ไม่พบสินค้า')}</p>{/if}
+   {#if listLoading}<BrandLoader label={say('Loading…','กำลังโหลด…')} />{:else if !busy&&!list.length}<p>{say('No products found.','ไม่พบสินค้า')}</p>{/if}
    </div>
   </aside>
   {#if selected}
@@ -150,7 +151,7 @@
     {#if actions.includes('publish')&&!hasActiveSku}<p id="publish-sku-hint" class="catalog-help">{say('Set at least one SKU to Active before publishing this product.','เปิดขาย SKU อย่างน้อยหนึ่งรายการก่อนเผยแพร่สินค้า')}</p>{/if}
     {#if selected.lifecycle==='archived'}<p class="catalog-help">{say('This product is hidden. Restore as draft, then reactivate the SKUs you intend to sell before publishing.','สินค้าถูกซ่อนแล้ว คืนเป็นฉบับร่างแล้วเลือก SKU ที่ต้องการขายอีกครั้งก่อนเผยแพร่')}</p>{/if}
    </form><ProductEditorPreview bind:this={previewPanel} product={selected} {lang}/>
-  {:else}<p>{busy?say('Loading…','กำลังโหลด…'):say('Select a product to edit or create a new product.','เลือกสินค้าเพื่อแก้ไขหรือสร้างสินค้าใหม่')}</p>{/if}
+  {:else if busy}<BrandLoader label={say('Loading…','กำลังโหลด…')} />{:else}<p>{say('Select a product to edit or create a new product.','เลือกสินค้าเพื่อแก้ไขหรือสร้างสินค้าใหม่')}</p>{/if}
  </div>
  <p role="status" class="editor-message">{message}</p>
 </section>

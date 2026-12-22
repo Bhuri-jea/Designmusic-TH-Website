@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from './BrandLoader.svelte';
  import {onMount,tick} from 'svelte';
  import {ui} from '../../i18n/ui';
  import {localizedPath} from '../../utils/navigation';
@@ -80,7 +81,7 @@
  {/if}
  {:else if step===2}
  <p class="text-neutral-400">{t(availabilitySource==='google-calendar'?'booking.calendarLinked':'booking.calendarFallback')} · Asia/Bangkok · UTC+7</p>
- {#if loading}<p role="status">{t('flow.loading')}</p>{:else if availabilityFailed}<p role="alert">{t('booking.calendarSourceError')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else if !calendarSlots.length}<p>{t('booking.none')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else}
+ {#if loading}<BrandLoader label={t('flow.loading')} />{:else if availabilityFailed}<p role="alert">{t('booking.calendarSourceError')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else if !calendarSlots.length}<p>{t('booking.none')}</p><button class="btn" onclick={availability}>{t('flow.retry')}</button>{:else}
  <div class="booking-calendar grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
   <div class="rounded-2xl border border-white/10 bg-black/30 p-4 md:p-5">
    <div class="mb-4 flex items-center justify-between gap-1 sm:gap-3"><button type="button" class="btn btn-ghost btn-sm shrink-0 px-0 sm:px-4" aria-label={t('booking.calendarPrevious')} onclick={()=>changeMonth(-1)} disabled={`${month.year}-${String(month.month+1).padStart(2,'0')}`<=windowFrom.slice(0,7)}>← <span class="hidden sm:inline">{t('booking.calendarPrevious')}</span></button><h3 class="min-w-0 flex-1 break-words text-center font-serif text-base capitalize sm:text-xl" aria-live="polite">{monthLabel}</h3><button type="button" class="btn btn-ghost btn-sm shrink-0 px-0 sm:px-4" aria-label={t('booking.calendarNext')} onclick={()=>changeMonth(1)} disabled={`${month.year}-${String(month.month+1).padStart(2,'0')}`>=windowTo.slice(0,7)}><span class="hidden sm:inline">{t('booking.calendarNext')}</span> →</button></div>

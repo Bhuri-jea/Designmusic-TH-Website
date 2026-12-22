@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from 'svelte';
   import AdminBookingCalendar from './AdminBookingCalendar.svelte';
   import AdminShippingQuotes from './AdminShippingQuotes.svelte';
@@ -14,7 +15,7 @@
   let loadVersion = 0;
   let financialRefresh=$state(0);
   async function cancellationSaved(){financialRefresh++;await load();}
-  let shipmentTotal=$state(0),shipmentPage=$state(1),expandedShipments=$state(false),loadingShipments=$state(false);
+  let shipmentTotal=$state(0),shipmentPage=$state(1),expandedShipments=$state(false),loadingShipments=$state(true);
   const shipmentPageSize=$derived(expandedShipments?50:5);
   const shipmentPages=$derived(Math.max(1,Math.ceil(shipmentTotal/shipmentPageSize)));
   const pageChoices=$derived(Array.from(new Set([1,shipmentPages,shipmentPage-2,shipmentPage-1,shipmentPage,shipmentPage+1,shipmentPage+2])).filter(page=>page>=1&&page<=shipmentPages).sort((a,b)=>a-b));
@@ -118,8 +119,8 @@
   </section>
   <section class="space-y-6" aria-labelledby="paid-orders-title">
     <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="paid-orders-title" class="font-serif text-2xl">{t('paidOrders')}</h2><button class="btn btn-secondary" disabled={loadingShipments} onclick={()=>goToShipmentPage(1,!expandedShipments)}>{expandedShipments?(lang==='th'?'แสดง 5 รายการล่าสุด':'Show latest 5'):(lang==='th'?'ดูทั้งหมด · หน้าละ 50 รายการ':'View all · 50 per page')}</button></div>
-    <p class="text-sm text-neutral-300" role="status">{loadingShipments?(lang==='th'?'กำลังโหลดคำสั่งซื้อ…':'Loading orders…'):`${shipmentTotal} ${lang==='th'?'คำสั่งซื้อ':'orders'}`}</p>
-    {#if !shipments.length}<p>{t('noShipments')}</p>{/if}
+    {#if loadingShipments}<BrandLoader label={lang==='th'?'กำลังโหลดคำสั่งซื้อ…':'Loading orders…'} />{:else}<p class="text-sm text-neutral-300" role="status">{`${shipmentTotal} ${lang==='th'?'คำสั่งซื้อ':'orders'}`}</p>{/if}
+    {#if !loadingShipments&&!shipments.length}<p>{t('noShipments')}</p>{/if}
     {#each shipments as shipment (shipment.order_id)}
       {@const currency = String(shipment.currency ?? '').toUpperCase()}
       {@const subtotal = shipment.subtotal_minor ?? (Number.isFinite(shipment.amount_total) ? shipment.amount_total - (shipment.shipping_minor ?? 0) : null)}

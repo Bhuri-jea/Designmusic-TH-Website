@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from './BrandLoader.svelte';
  import { onMount } from 'svelte';
  import {bookingDayKey,groupBookingSlotsByDay} from '../../lib/booking';
  import { ui } from '../../i18n/ui';
@@ -63,7 +64,7 @@
    {#if !failed}<p class="text-sm text-neutral-400">{t(source==='google-calendar'?'booking.calendarLinked':'booking.calendarFallback')} · Asia/Bangkok</p>{/if}</div>
    {#if !loading&&!failed}<p class="text-xs text-neutral-500">{t('booking.calendarBrowseWindow')}</p>{/if}
   </div>
-  {#if loading}<p class="py-10 text-center" role="status">{t('flow.loading')}</p>
+  {#if loading}<BrandLoader label={t('flow.loading')} />
   {:else if failed}<div class="py-10 text-center"><p role="alert">{t('booking.calendarSourceError')}</p><button class="btn mt-3" onclick={load}>{t('flow.retry')}</button></div>
   {:else}
    <div class="mt-6 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">

@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import { onMount } from 'svelte';
  import { ui } from '../../i18n/ui';
  import { accountText } from '../../i18n/account-ui';
@@ -75,7 +76,7 @@
  <AccountNav {lang} active="bookings" />
  {#if availabilityError}<div role="alert" class="alert mb-6">{t('booking.calendarSourceError')} <button class="underline" onclick={loadAvailability}>{t('flow.retry')}</button></div>{/if}
  {#if bookingError}<div role="alert" class="alert">{t('flow.unavailable')} <button class="underline" onclick={loadBookings}>{t('flow.retry')}</button></div>
- {:else if bookings === null}<p role="status">{t('flow.loading')}</p>
+ {:else if bookings === null}<BrandLoader label={t('flow.loading')} />
  {:else if !bookings.length}<p>{accountText(lang, 'emptyBookings')}</p>
  {:else}<div class="space-y-5">{#each visibleBookings as booking (booking.id)}
   <section class="bg-white/5 border border-white/10 rounded-2xl p-5 sm:p-6">
