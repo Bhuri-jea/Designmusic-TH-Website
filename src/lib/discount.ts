@@ -6,8 +6,8 @@ export const PERCENT_MAX = 90;
 // maxOff is the most one order can save, already in the smallest unit of the cart currency.
 export type Discount = { code: string; percent: number; productSlugs: string[] | null; maxOff?: number | null };
 export const MAX_OFF_BAHT = 1_000_000;
-export type DiscountInput = Omit<Discount, 'maxOff'> & { id?: string; maxOffBaht: number | null; startsAt: string | null; endsAt: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean };
-export type DiscountRow = Omit<Discount, 'maxOff'> & { id: string; maxOffBaht: number | null; startsOn: string | null; endsOn: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean; uses: number; state: 'ok' | 'off' | 'not_started' | 'expired' | 'used_up' };
+export type DiscountInput = Omit<Discount, 'maxOff'> & { id?: string; maxOffBaht: number | null; forProducts: boolean; forRepair: boolean; startsAt: string | null; endsAt: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean };
+export type DiscountRow = Omit<Discount, 'maxOff'> & { id: string; maxOffBaht: number | null; forProducts: boolean; forRepair: boolean; startsOn: string | null; endsOn: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean; uses: number; state: 'ok' | 'off' | 'not_started' | 'expired' | 'used_up' };
 
 export function normalizeCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -36,7 +36,7 @@ export function applyDiscount(lines: CatalogLine[], discount: Discount): { lines
 }
 
 // "2026-12-31" is a whole day in Bangkok: it starts at 00:00 and ends at 23:59:59.
-function bangkokTime(day: unknown, time: string): string | null | undefined {
+export function bangkokTime(day: unknown, time: string): string | null | undefined {
   if (day === null) return null;
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
   const check = new Date(day + 'T00:00:00Z');
@@ -45,19 +45,20 @@ function bangkokTime(day: unknown, time: string): string | null | undefined {
 }
 export const bangkokDay = (iso: string | null) => iso ? new Date(Date.parse(iso) + 7 * 3_600_000).toISOString().slice(0, 10) : null;
 
-const KEYS = ['code', 'percent', 'maxOffBaht', 'productSlugs', 'startsOn', 'endsOn', 'maxUses', 'oncePerCustomer', 'active'];
+const KEYS = ['code', 'percent', 'maxOffBaht', 'productSlugs', 'forProducts', 'forRepair', 'startsOn', 'endsOn', 'maxUses', 'oncePerCustomer', 'active'];
 export function validateDiscount(input: unknown): DiscountInput | null {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
   const value = input as Record<string, unknown>;
   if (Object.keys(value).some(key => key !== 'id' && !KEYS.includes(key)) || KEYS.some(key => !(key in value))) return null;
   if (value.id !== undefined && (typeof value.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(value.id))) return null;
   const code = normalizeCode(value.code), startsAt = bangkokTime(value.startsOn, '00:00:00'), endsAt = bangkokTime(value.endsOn, '23:59:59');
-  const { percent, maxOffBaht, productSlugs, maxUses, oncePerCustomer, active } = value;
+  const { percent, maxOffBaht, productSlugs, maxUses, oncePerCustomer, active, forProducts, forRepair } = value;
   if (!code || startsAt === undefined || endsAt === undefined || (startsAt && endsAt && startsAt >= endsAt)) return null;
   if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < 1 || percent > PERCENT_MAX) return null;
   if (maxOffBaht !== null && (typeof maxOffBaht !== 'number' || !Number.isInteger(maxOffBaht) || maxOffBaht < 1 || maxOffBaht > MAX_OFF_BAHT)) return null;
   if (productSlugs !== null && (!Array.isArray(productSlugs) || !productSlugs.length || productSlugs.length > 200 || productSlugs.some(slug => typeof slug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,119}$/i.test(slug)))) return null;
   if (maxUses !== null && (typeof maxUses !== 'number' || !Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1_000_000)) return null;
+  if (typeof forProducts !== 'boolean' || typeof forRepair !== 'boolean' || (!forProducts && (!forRepair || productSlugs !== null))) return null;
   if (typeof oncePerCustomer !== 'boolean' || typeof active !== 'boolean') return null;
-  return { ...(value.id ? { id: value.id as string } : {}), code, percent, maxOffBaht: maxOffBaht as number | null, productSlugs: productSlugs as string[] | null, startsAt, endsAt, maxUses: maxUses as number | null, oncePerCustomer, active };
+  return { ...(value.id ? { id: value.id as string } : {}), code, percent, maxOffBaht: maxOffBaht as number | null, productSlugs: productSlugs as string[] | null, forProducts, forRepair, startsAt, endsAt, maxUses: maxUses as number | null, oncePerCustomer, active };
 }

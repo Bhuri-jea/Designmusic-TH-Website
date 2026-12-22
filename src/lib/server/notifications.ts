@@ -3,6 +3,7 @@ import { serviceLabel } from '../../i18n/shipping.ts';
 import { checkoutStartDeadline } from '../quote-payment-window.ts';
 import { SUBJECT_MAX, BODY_MAX } from '../marketing.ts';
 import { fromPlainText, renderDesign, validateDesign, type ProductCard } from '../email-design.ts';
+import { billMoney, billNumber, billPath, isBillToken, type BillItem } from '../repair-bill.ts';
 import { isUnsubscribeToken, unsubscribeLinks } from '../consent.ts';
 type Env = (name: string) => string | undefined;
 function escape(value: unknown) {
@@ -77,6 +78,23 @@ export function notification(topic: string, payload: Record<string, unknown>, en
   const products = Array.isArray(payload.products) ? payload.products as ProductCard[] : [];
   const { html, text } = renderDesign({ design, locale, origin: safeOrigin(env), products, unsubscribeUrl: links.page });
   return { from, to, subject: (payload.test === true ? '[Test] ' : '') + subject.trim(), html, text };
+ }
+ if (topic === 'repair_bill_buyer' || topic === 'repair_bill_paid_buyer' || topic === 'repair_bill_paid_seller') {
+  const { token, number, items, currency, total, dueAt, note, customerName } = payload;
+  if (!isBillToken(token) || !Number.isSafeInteger(number) || !Array.isArray(items) || !items.length || !['thb', 'usd', 'jpy'].includes(String(currency)) || !Number.isSafeInteger(total)) throw Error('invalid_notification_payload');
+  const w = {
+   en: { bill: 'Repair bill', paid: 'Payment received', intro: 'Your repair bill is ready. You can pay online by card.', introThb: 'Your repair bill is ready. You can pay online by card or PromptPay.', thanks: 'Thank you. We have received your payment.', pay: 'View and pay', view: 'View bill', total: 'Total', due: 'Please pay by' },
+   th: { bill: 'ใบแจ้งค่าซ่อม', paid: 'ได้รับชำระเงินแล้ว', intro: 'ใบแจ้งค่าซ่อมของคุณพร้อมแล้ว ชำระออนไลน์ด้วยบัตรได้เลย', introThb: 'ใบแจ้งค่าซ่อมของคุณพร้อมแล้ว ชำระออนไลน์ด้วยบัตรหรือพร้อมเพย์ได้เลย', thanks: 'ขอบคุณ เราได้รับชำระเงินของคุณแล้ว', pay: 'ดูรายละเอียดและชำระเงิน', view: 'ดูใบแจ้งค่าซ่อม', total: 'ยอดรวม', due: 'กรุณาชำระภายใน' },
+   ja: { bill: '修理代金のご案内', paid: 'お支払いを確認しました', intro: '修理代金のご案内です。カードでオンライン決済いただけます。', introThb: '修理代金のご案内です。カードまたはPromptPayでオンライン決済いただけます。', thanks: 'お支払いありがとうございます。入金を確認しました。', pay: '内容を確認して支払う', view: '明細を見る', total: '合計', due: 'お支払い期限' },
+   'zh-CN': { bill: '维修账单', paid: '已收到付款', intro: '您的维修账单已生成，可使用银行卡在线付款。', introThb: '您的维修账单已生成，可使用银行卡或 PromptPay 在线付款。', thanks: '感谢您的付款，我们已收到。', pay: '查看并付款', view: '查看账单', total: '合计', due: '请于此日期前付款' },
+  }[locale];
+  const paid = topic !== 'repair_bill_buyer', code = billNumber(number as number), money = (amount: number) => billMoney(amount, currency as 'thb', locale);
+  const link = safeOrigin(env) + (seller ? (locale === 'th' ? '/th' : '') + '/admin/repair-bills' : billPath(token, locale));
+  const day = typeof dueAt === 'string' && !paid ? new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'Asia/Bangkok' }).format(new Date(dueAt)) : '';
+  const rows = (items as BillItem[]).map(item => `<tr><td style="padding:8px 0;border-bottom:1px solid #e4dfd6">${escape(item.description)}${item.quantity > 1 ? ' × ' + escape(item.quantity) : ''}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #e4dfd6;white-space:nowrap">${escape(money(item.unitAmount * item.quantity))}</td></tr>`).join('');
+  const discountRow = Number(payload.discountAmount) > 0 ? `<tr><td style="padding:8px 0">${escape(payload.discountCode)}</td><td align="right" style="padding:8px 0">−${escape(money(Number(payload.discountAmount)))}</td></tr>` : '';
+  return { from, to, subject: `${paid ? w.paid : w.bill} ${code} · Design Music`,
+   html: `<!doctype html><html lang="${locale}"><body style="margin:0;background:#f1ece1;font-family:Arial,sans-serif;color:#222"><div style="max-width:560px;margin:0 auto;padding:24px 12px"><div style="background:#171a1b;color:#f1eee4;padding:22px;text-align:center;font:26px Georgia,serif">Design Music</div><div style="background:#fff;padding:26px"><h1 style="margin:0 0 8px;font:24px Georgia,serif">${escape(paid ? w.paid : w.bill)} ${escape(code)}</h1><p>${escape(customerName)}</p>${seller ? '' : `<p>${escape(paid ? w.thanks : currency === 'thb' ? w.introThb : w.intro)}</p>`}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}${discountRow}<tr><td style="padding:12px 0;font-weight:bold">${escape(w.total)}</td><td align="right" style="padding:12px 0;font-size:20px;font-weight:bold">${escape(money(total as number))}</td></tr></table>${day ? `<p>${escape(w.due)} ${escape(day)}</p>` : ''}${typeof note === 'string' && note && !paid ? `<p style="white-space:pre-line;color:#555">${escape(note)}</p>` : ''}<p style="text-align:center;margin:26px 0 6px"><a href="${escape(link)}" style="display:inline-block;padding:14px 30px;border-radius:26px;background:#c2aa6a;color:#171a1b;font-weight:bold;text-decoration:none">${escape(paid ? w.view : w.pay)}</a></p></div><p style="text-align:center;font-size:13px;color:#5d5a55">085-091-5959 · <a href="https://www.facebook.com/DesignmusicInstrumentmusicAccessories" style="color:#5d5a55">Facebook</a></p></div></body></html>` };
  }
  const booking = topic === 'booking_buyer' || topic === 'booking_seller';
  const shippingQuoteBuyer = topic === 'shipping_quote_buyer';

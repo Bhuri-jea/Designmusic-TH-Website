@@ -1,0 +1,41 @@
+-- Run in the Supabase SQL Editor after migration 20261223000004_repair_bills.sql. Everything is rolled back.
+begin;
+do $$
+declare b jsonb; c jsonb; code uuid; bill jsonb := '{"customerName":"Test","customerEmail":"Buyer@example.invalid","locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}'; failed boolean; claimed public.outbox;
+begin
+ b := public.admin_create_repair_bill(repeat('a',32),bill,'fixture');
+ assert (b->>'subtotal')::bigint=100000 and b->>'status'='open','created';
+ code := public.admin_save_discount_code(null,'FIX10',10,null,null,false,true,null,null,1,true,true,'fixture');
+ assert public.check_repair_discount('fix10',(b->>'id')::uuid)->>'state'='ok','code works on the bill';
+ b := public.begin_repair_payment((b->>'id')::uuid,null,'FIX10',10,10000);
+ assert (b->>'total')::bigint=90000 and (b->>'attempt')::int=1,'discount applied';
+ perform public.attach_repair_session((b->>'id')::uuid,1,'cs_1',now()+interval '1 hour');
+ failed:=false; begin perform public.begin_repair_payment((b->>'id')::uuid,null,null,null,0); exception when sqlstate '40001' then failed:=true; end;
+ assert failed,'a second tab with old information is stopped';
+ failed:=false; begin perform public.attach_repair_session((b->>'id')::uuid,0,'cs_0',now()); exception when sqlstate '40001' then failed:=true; end;
+ assert failed,'an old attempt cannot attach';
+ c := public.admin_create_repair_bill(repeat('b',32),bill,'fixture');
+ assert public.check_repair_discount('FIX10',(c->>'id')::uuid)->>'state'='used_up','the last place is held';
+ b := public.apply_repair_payment((b->>'id')::uuid,'cs_1',90000,'thb','pi_1');
+ assert b->>'status'='paid' and not (b->>'needsReview')::boolean,'paid';
+ b := public.apply_repair_payment((b->>'id')::uuid,'cs_1',90000,'thb','pi_1');
+ assert (select count(*) from public.outbox where dedupe_key like 'repair-bill:'||(b->>'id')||':%')=2,'one mail to the shop and one to the customer, once';
+ perform public.admin_save_discount_code(code,'FIX10',10,null,null,true,true,null,null,null,true,true,'fixture');
+ assert public.check_repair_discount('FIX10',(c->>'id')::uuid)->>'state'='already_used','same email on another bill';
+ assert (select (x->>'uses')::int from jsonb_array_elements(public.admin_discount_codes()) x where x->>'code'='FIX10')=1,'counted in the code list';
+ perform public.queue_repair_bill_email((c->>'id')::uuid); perform public.queue_repair_bill_email((c->>'id')::uuid);
+ assert (select count(*) from public.outbox where topic='repair_bill_buyer' and dedupe_key like 'repair-bill:'||(c->>'id')||':%')=2,'the owner may send it again';
+ perform public.admin_cancel_repair_bill((c->>'id')::uuid);
+ failed:=false; begin perform public.begin_repair_payment((c->>'id')::uuid,null,null,null,0); exception when sqlstate '23514' then failed:=true; end;
+ assert failed,'a cancelled bill cannot be paid';
+ c := public.apply_repair_payment((c->>'id')::uuid,'cs_late',100000,'thb','pi_2');
+ assert c->>'status'='paid' and (c->>'needsReview')::boolean,'late money is recorded and flagged';
+ perform public.set_repair_refund((b->>'id')::uuid,90000);
+ assert (public.repair_bill_by_token(repeat('a',32))->>'refundedAmount')::bigint=90000,'refund shown';
+ delete from public.outbox;
+ insert into public.outbox(topic,dedupe_key,payload) values('marketing_email','m1','{}'),('order_paid_buyer','o1','{}');
+ select * into claimed from public.claim_outbox(1,'fixture');
+ assert claimed.topic='order_paid_buyer','promotions wait behind order mail';
+ assert not has_function_privilege('anon','public.repair_bill_by_token(text)','execute'),'closed to browsers';
+end $$;
+rollback;

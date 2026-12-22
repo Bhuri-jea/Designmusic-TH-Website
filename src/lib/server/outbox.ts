@@ -213,7 +213,9 @@ export async function dispatchOutbox(deps = outboxDependencies, options: OutboxO
 export async function runScheduler(request: Request, deps = outboxDependencies, reconcile: () => Promise<unknown> = async () => {
  const payments=await reconcilePayments();let refunds:unknown;
  try{refunds=await reconcileRefunds();}catch{refunds={errors:1};}
- return {...payments,errors:payments.errors+(typeof refunds==='object'&&refunds!==null&&'errors' in refunds?Number(refunds.errors)||0:0),refunds};
+ let repairBills:unknown;
+ try{const {reconcileRepairBills}=await import('./repair-bills.ts');repairBills=await reconcileRepairBills();}catch{repairBills={errors:1};}
+ return {...payments,repairBills,errors:payments.errors+(typeof refunds==='object'&&refunds!==null&&'errors' in refunds?Number(refunds.errors)||0:0),refunds};
 }) {
  try {
   if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed');

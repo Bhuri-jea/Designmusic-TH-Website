@@ -7,7 +7,7 @@ import { loadExchangeRates, type ExchangeRates } from './exchange-rates.ts';
 import { HttpError, errorResponse, jsonResponse, readSameOriginJson } from './http.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 
-type Checked = { state: string; code?: string; percent?: number; productSlugs?: string[] | null; maxOffBaht?: number | null } | null;
+type Checked = { state: string; code?: string; percent?: number; productSlugs?: string[] | null; maxOffBaht?: number | null; forProducts?: boolean; forRepair?: boolean } | null;
 type Rpc = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
 const STATES = ['not_found', 'not_started', 'expired', 'used_up', 'already_used'];
 
@@ -20,11 +20,12 @@ async function maximumFor(baht: number | null | undefined, currency: Currency, r
   try { fx = await rates(); } catch { throw new HttpError(503, 'discount_rate_unavailable'); }
   return Math.max(1, Math.floor(currency === 'usd' ? baht * 100 / fx.usdThb : baht / fx.jpyThb));
 }
-export async function requireDiscount(value: unknown, customerId: string, currency: Currency, call: Rpc = rpc, rates: () => Promise<ExchangeRates> = loadExchangeRates): Promise<Discount> {
+export async function requireDiscount(value: unknown, customerId: string, currency: Currency, call: Rpc = rpc, rates: () => Promise<ExchangeRates> = loadExchangeRates, target: 'products' | 'repair' = 'products'): Promise<Discount> {
   const code = normalizeCode(value);
   if (!code) throw new HttpError(409, 'discount_not_found');
   const found = await call<Checked>('check_discount_code', { p_code: code, p_customer_id: customerId });
   if (found?.state !== 'ok') throw new HttpError(409, 'discount_' + (found && STATES.includes(found.state) ? found.state : 'not_found'));
+  if ((target === 'repair' ? found.forRepair : found.forProducts) === false) throw new HttpError(409, 'discount_no_items');
   if (!Number.isInteger(found.percent) || found.percent! < 1 || found.percent! > 90) throw new HttpError(503, 'service_unavailable');
   return { code: found.code!, percent: found.percent!, productSlugs: found.productSlugs ?? null, maxOff: await maximumFor(found.maxOffBaht, currency, rates) };
 }
@@ -53,11 +54,11 @@ export async function previewDiscount(request: Request, body: Record<string, unk
 }
 
 type AdminDependencies = { authorize: (request: Request) => Promise<string>; list: () => Promise<DiscountRow[]>; save: (discount: DiscountInput, actor: string) => Promise<string>; remove: (id: string) => Promise<void> };
-type DbRow = { id: string; code: string; percent: number; maxOffBaht: number | null; productSlugs: string[] | null; startsAt: string | null; endsAt: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean; uses: number; state: DiscountRow['state'] };
+type DbRow = { id: string; code: string; percent: number; maxOffBaht: number | null; productSlugs: string[] | null; forProducts: boolean; forRepair: boolean; startsAt: string | null; endsAt: string | null; maxUses: number | null; oncePerCustomer: boolean; active: boolean; uses: number; state: DiscountRow['state'] };
 const defaults: AdminDependencies = {
   authorize: request => requireAdmin(request),
   list: async () => (await rpc<DbRow[]>('admin_discount_codes', {})).map(({ startsAt, endsAt, ...row }) => ({ ...row, startsOn: bangkokDay(startsAt), endsOn: bangkokDay(endsAt) })),
-  save: (d, actor) => rpc<string>('admin_save_discount_code', { p_id: d.id ?? null, p_code: d.code, p_percent: d.percent, p_max_off_baht: d.maxOffBaht, p_product_slugs: d.productSlugs, p_starts_at: d.startsAt, p_ends_at: d.endsAt, p_max_uses: d.maxUses, p_once_per_customer: d.oncePerCustomer, p_active: d.active, p_actor: actor }),
+  save: (d, actor) => rpc<string>('admin_save_discount_code', { p_id: d.id ?? null, p_code: d.code, p_percent: d.percent, p_max_off_baht: d.maxOffBaht, p_product_slugs: d.productSlugs, p_for_products: d.forProducts, p_for_repair: d.forRepair, p_starts_at: d.startsAt, p_ends_at: d.endsAt, p_max_uses: d.maxUses, p_once_per_customer: d.oncePerCustomer, p_active: d.active, p_actor: actor }),
   remove: async id => { await rpc('admin_delete_discount_code', { p_id: id }); },
 };
 export function createDiscountHandlers(deps: AdminDependencies = defaults) {

@@ -55,7 +55,7 @@ export function paymentCredentials(env = getEnv) {
         key, webhookSecret, live
     };
 }
-function requireCheckoutEnabled(live:boolean,env:(name:string)=>string|undefined):void{
+export function requireCheckoutEnabled(live:boolean,env:(name:string)=>string|undefined):void{
     const setting=env('PAYMENT_CHECKOUT_ENABLED');
     if(live?setting!=='true':setting!==undefined&&setting!=='true')throw new HttpError(503,'checkout_paused');
 }
@@ -377,6 +377,11 @@ export async function processWebhook(payload: string | Uint8Array, signature: st
     if (!eventTypes.has(event.type))
         return;
     const session = event.data.object as Stripe.Checkout.Session;
+    if (session.metadata?.repair_bill_id) {
+        const { applyBillSession } = await import('./repair-bills.ts');
+        await applyBillSession(session, deps);
+        return;
+    }
     if (!uuid(session.metadata?.order_id))
         throw new HttpError(400, 'payment_metadata_mismatch');
     const order = await deps.rpc<OrderRecord | null>('order_record', {

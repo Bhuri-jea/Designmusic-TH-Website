@@ -56,13 +56,13 @@ test('the baht maximum is converted to the cart currency with the day rate, roun
   assert.equal((await requireDiscount('save10', ID, 'usd', free, async () => { throw Error('not needed'); })).maxOff, null);
 });
 
-const form = { code: 'save10', percent: 10, maxOffBaht: 200, productSlugs: null, startsOn: null, endsOn: '2026-12-31', maxUses: 100, oncePerCustomer: true, active: true };
+const form = { code: 'save10', percent: 10, maxOffBaht: 200, productSlugs: null, forProducts: true, forRepair: true, startsOn: null, endsOn: '2026-12-31', maxUses: 100, oncePerCustomer: true, active: true };
 test('the admin form is checked and dates mean whole days in Bangkok', () => {
   const ok = validateDiscount(form)!;
   assert.equal(ok.code, 'SAVE10');
   assert.equal(ok.endsAt, '2026-12-31T16:59:59.000Z');
   assert.equal(validateDiscount({ ...form, startsOn: '2026-12-25' })!.startsAt, '2026-12-24T17:00:00.000Z');
-  for (const over of [{ code: 'x' }, { percent: 0 }, { percent: 91 }, { percent: 10.5 }, { maxOffBaht: 0 }, { maxOffBaht: 1.5 }, { maxOffBaht: undefined }, { productSlugs: [] }, { productSlugs: ['a b'] }, { endsOn: '2026-02-31' }, { endsOn: 'soon' }, { startsOn: '2027-01-01' }, { maxUses: 0 }, { maxUses: 1.5 }, { oncePerCustomer: 1 }, { extra: 1 }])
+  for (const over of [{ code: 'x' }, { percent: 0 }, { percent: 91 }, { percent: 10.5 }, { maxOffBaht: 0 }, { maxOffBaht: 1.5 }, { maxOffBaht: undefined }, { forProducts: false, forRepair: false }, { forProducts: false, productSlugs: ['a'] }, { productSlugs: [] }, { productSlugs: ['a b'] }, { endsOn: '2026-02-31' }, { endsOn: 'soon' }, { startsOn: '2027-01-01' }, { maxUses: 0 }, { maxUses: 1.5 }, { oncePerCustomer: 1 }, { extra: 1 }])
     assert.equal(validateDiscount({ ...form, ...over }), null, JSON.stringify(over));
 });
 

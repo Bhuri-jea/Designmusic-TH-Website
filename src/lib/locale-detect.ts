@@ -6,7 +6,7 @@ const COUNTRY_LANG: Record<string, Lang> = { TH: 'th', CN: 'zh-CN', JP: 'ja' };
 const LANGS: readonly string[] = ['en', 'th', 'ja', 'zh-CN'];
 const LOCALIZED = /^\/(th|ja|zh-CN)(\/|$)/;
 // Technical paths, plus the legal pages, which exist only without a language prefix (see switchLocale).
-const TECHNICAL = /^\/(api|admin|_astro|_image|login|consent|unsubscribe|\.well-known|policies|privacy|terms|shipping-returns|404)(\/|$)/;
+const TECHNICAL = /^\/(api|admin|_astro|_image|login|consent|unsubscribe|pay|\.well-known|policies|privacy|terms|shipping-returns|404)(\/|$)/;
 const FILE = /\/[^/]*\.[A-Za-z0-9]+$/;
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|preview|lighthouse/i;
 
