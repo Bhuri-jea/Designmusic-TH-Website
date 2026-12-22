@@ -162,7 +162,9 @@
           {#if block.type === 'offer'}<label>{say('Discount code', 'โค้ดส่วนลด')}
             <select bind:value={block.code}><option value="">{say('No code', 'ไม่ใส่โค้ด')}</option>
               {#if block.code && !codes.some(row => row.code === block.code)}<option value={block.code}>{block.code}</option>{/if}
-              {#each codes.filter(row => row.state === 'ok' || row.state === 'not_started' || row.code === block.code) as row (row.id)}<option value={row.code}>{row.code} · {row.percent}%{row.endsOn ? ` · ${say('until', 'ถึง')} ${row.endsOn}` : ''}</option>{/each}</select></label>
+              {#each codes.filter(row => row.state === 'ok' || row.state === 'not_started' || row.code === block.code) as row (row.id)}<option value={row.code}>{row.code} · {row.percent}%{row.maxOffBaht ? ` · ${say('up to', 'สูงสุด')} ฿${row.maxOffBaht.toLocaleString('en-US')}` : ''}{row.endsOn ? ` · ${say('until', 'ถึง')} ${row.endsOn}` : ''}</option>{/each}</select></label>
+            {@const chosen = codes.find(row => row.code === block.code)}
+            {#if chosen?.maxOffBaht}<p class="help">{say(`This code saves at most ฿${chosen.maxOffBaht.toLocaleString('en-US')} per order. Say so in the text so members are not surprised.`, `โค้ดนี้ลดสูงสุด ฿${chosen.maxOffBaht.toLocaleString('en-US')} ต่อคำสั่งซื้อ ควรเขียนบอกในข้อความด้วย ลูกค้าจะได้ไม่เข้าใจผิด`)}</p>{/if}
             <p class="help">{say('Shop links in this email will add the code to the cart for the member.', 'ลิงก์ไปหน้าร้านในอีเมลนี้จะใส่โค้ดในตะกร้าให้สมาชิกอัตโนมัติ')} <a href={lang === 'th' ? '/th/admin/discounts' : '/admin/discounts'} target="_blank">{say('Manage codes', 'จัดการโค้ด')}</a></p>{/if}
           {#if 'label' in block}<label>{block.type === 'button' ? say('Words on the button', 'ข้อความบนปุ่ม') : say('Words on the button (leave empty for no button)', 'ข้อความบนปุ่ม (เว้นว่างถ้าไม่ต้องการปุ่ม)')}<input maxlength={LABEL_MAX} bind:value={block.label} /></label>{/if}
           {#if 'link' in block}{@render linkField(block, block.type !== 'button' && !('label' in block && block.label))}{/if}

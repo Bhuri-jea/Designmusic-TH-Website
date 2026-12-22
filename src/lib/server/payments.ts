@@ -166,13 +166,13 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     if(shipping.currency!==quote.currency||shipping.subtotal!==quote.totalAmount)throw new HttpError(409,'cart_price_changed');
     // The code lowers each line's own price, so every later check (order total, Stripe, refunds) works on real line prices.
     let lines=quote.lines,subtotal=quote.totalAmount;
-    let discount:{code:string;percent:number;amountOff:number}|null=null;
+    let discount:{code:string;percent:number;amountOff:number;capped:boolean}|null=null;
     if(body.discountCode!==undefined){
         if(approved)throw new HttpError(409,'discount_not_available');
-        const found=await requireDiscount(body.discountCode,customer.id,deps.rpc);
+        const found=await requireDiscount(body.discountCode,customer.id,quote.currency,deps.rpc);
         const reduced=applyDiscount(quote.lines,found);
         if(!reduced.amountOff)throw new HttpError(409,'discount_no_items');
-        lines=reduced.lines;subtotal=reduced.subtotal;discount={code:found.code,percent:found.percent,amountOff:reduced.amountOff};
+        lines=reduced.lines;subtotal=reduced.subtotal;discount={code:found.code,percent:found.percent,amountOff:reduced.amountOff,capped:reduced.capped};
     }
     const locale = body.locale as Locale;
     const prefix = locale === 'en' ? '' : `/${locale}`;
@@ -260,7 +260,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
                 unit_amount: item.unitAmount,
                 product_data: {
                     name: item.name,
-                    ...(discount&&quote.lines.some(line=>line.sku===item.sku&&line.unitAmount>item.unitAmount)?{description:`${discount.code} −${discount.percent}%`}:{})
+                    ...(discount&&quote.lines.some(line=>line.sku===item.sku&&line.unitAmount>item.unitAmount)?{description:discount.capped?discount.code:`${discount.code} −${discount.percent}%`}:{})
                 },
             },
         })), ...(shipping.amount>0?[{quantity:1,price_data:{currency:order.currency,unit_amount:shipping.amount,product_data:{name:`${shipping.method==='flash'?'Flash Express':shipping.method==='ems_world'?'Thailand Post EMS World':shipping.method==='epacket'?'Thailand Post ePacket':'Thailand Post EMS'} shipping`}}}]:[])],

@@ -5,8 +5,8 @@
 
   let { lang = 'en' } = $props<{ lang?: 'en' | 'th' }>();
   const say = (en: string, th: string) => lang === 'th' ? th : en;
-  type Form = { id?: string; code: string; percent: number | null; some: boolean; productSlugs: string[]; startsOn: string; endsOn: string; maxUses: number | null; oncePerCustomer: boolean; active: boolean };
-  const blank = (): Form => ({ code: '', percent: 10, some: false, productSlugs: [], startsOn: '', endsOn: '', maxUses: null, oncePerCustomer: true, active: true });
+  type Form = { id?: string; code: string; percent: number | null; maxOffBaht: number | null; some: boolean; productSlugs: string[]; startsOn: string; endsOn: string; maxUses: number | null; oncePerCustomer: boolean; active: boolean };
+  const blank = (): Form => ({ code: '', percent: 10, maxOffBaht: null, some: false, productSlugs: [], startsOn: '', endsOn: '', maxUses: null, oncePerCustomer: true, active: true });
 
   let codes = $state<DiscountRow[]>([]);
   let products = $state<{ slug: string; name: string }[]>([]);
@@ -40,8 +40,8 @@
     try { await action(); } catch (error) { message = ERRORS[(error as Error).message] ?? say('Something went wrong. Please try again.', 'เกิดข้อผิดพลาด กรุณาลองอีกครั้ง'); }
     busy = false;
   }
-  const payload = (f: Form) => ({ ...(f.id ? { id: f.id } : {}), code: normalizeCode(f.code) ?? f.code, percent: f.percent, productSlugs: f.some ? [...f.productSlugs] : null, startsOn: f.startsOn || null, endsOn: f.endsOn || null, maxUses: f.maxUses || null, oncePerCustomer: f.oncePerCustomer, active: f.active });
-  const toForm = (row: DiscountRow): Form => ({ id: row.id, code: row.code, percent: row.percent, some: row.productSlugs !== null, productSlugs: [...(row.productSlugs ?? [])], startsOn: row.startsOn ?? '', endsOn: row.endsOn ?? '', maxUses: row.maxUses, oncePerCustomer: row.oncePerCustomer, active: row.active });
+  const payload = (f: Form) => ({ ...(f.id ? { id: f.id } : {}), code: normalizeCode(f.code) ?? f.code, percent: f.percent, maxOffBaht: f.maxOffBaht || null, productSlugs: f.some ? [...f.productSlugs] : null, startsOn: f.startsOn || null, endsOn: f.endsOn || null, maxUses: f.maxUses || null, oncePerCustomer: f.oncePerCustomer, active: f.active });
+  const toForm = (row: DiscountRow): Form => ({ id: row.id, code: row.code, percent: row.percent, maxOffBaht: row.maxOffBaht, some: row.productSlugs !== null, productSlugs: [...(row.productSlugs ?? [])], startsOn: row.startsOn ?? '', endsOn: row.endsOn ?? '', maxUses: row.maxUses, oncePerCustomer: row.oncePerCustomer, active: row.active });
   const save = (event: SubmitEvent) => { event.preventDefault(); return run(async () => {
     const body = payload(form);
     if (!validateDiscount(body)) throw new Error('invalid_discount');
@@ -62,6 +62,7 @@
     <div class="grid gap-4 md:grid-cols-2">
       <label>{say('Code (for example SAVE10)', 'โค้ด (เช่น SAVE10)')}<input class="input mt-1 block w-full" style="text-transform:uppercase" maxlength="20" autocomplete="off" required bind:value={form.code} /></label>
       <label>{say('Discount (%)', 'ส่วนลด (%)')}<input class="input mt-1 block w-full" type="number" min="1" max={PERCENT_MAX} step="1" required bind:value={form.percent} /></label>
+      <label>{say('Maximum saving per order, in baht (empty = no maximum)', 'ลดสูงสุดต่อคำสั่งซื้อ เป็นบาท (เว้นว่าง = ไม่จำกัด)')}<input class="input mt-1 block w-full" type="number" min="1" step="1" placeholder="200" bind:value={form.maxOffBaht} /><span class="text-sm text-neutral-400">{say('Changed to dollars or yen with the rate of the day.', 'แปลงเป็นดอลลาร์หรือเยนตามอัตราของวันนั้นให้อัตโนมัติ')}</span></label>
       <label>{say('First day (optional)', 'วันเริ่ม (ไม่บังคับ)')}<input class="input mt-1 block w-full" type="date" bind:value={form.startsOn} /></label>
       <label>{say('Last day, Bangkok time (optional)', 'วันสุดท้าย เวลาไทย (ไม่บังคับ)')}<input class="input mt-1 block w-full" type="date" bind:value={form.endsOn} /></label>
       <label>{say('Total uses allowed (empty = no limit)', 'จำนวนครั้งที่ใช้ได้ทั้งหมด (เว้นว่าง = ไม่จำกัด)')}<input class="input mt-1 block w-full" type="number" min="1" step="1" bind:value={form.maxUses} /></label>
@@ -80,7 +81,7 @@
     {:else if !codes.length}<p class="text-neutral-400">{say('No codes yet.', 'ยังไม่มีโค้ด')}</p>{/if}
     {#each codes as row (row.id)}
       <article class="space-y-2 rounded-2xl border border-white/10 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-xl">{row.code} · {row.percent}%</strong><span class="badge">{STATE[row.state]}</span></div>
+        <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-xl">{row.code} · {row.percent}%{row.maxOffBaht ? ` · ${say('up to', 'สูงสุด')} ฿${row.maxOffBaht.toLocaleString('en-US')}` : ''}</strong><span class="badge">{STATE[row.state]}</span></div>
         <p class="text-neutral-400">{say('Used', 'ใช้แล้ว')} {row.uses}{row.maxUses ? ` / ${row.maxUses}` : ''} · {row.productSlugs ? row.productSlugs.map(slug => products.find(p => p.slug === slug)?.name ?? slug).join(', ') : say('All products', 'สินค้าทุกชิ้น')}{row.startsOn ? ` · ${say('from', 'ตั้งแต่')} ${day(row.startsOn)}` : ''}{row.endsOn ? ` · ${say('until', 'ถึง')} ${day(row.endsOn)}` : ''}{row.oncePerCustomer ? ` · ${say('once per customer', 'คนละครั้ง')}` : ''}</p>
         <div class="flex flex-wrap gap-2">
           <button class="btn" disabled={busy} onclick={() => { form = toForm(row); message = ''; document.getElementById('discount-title')?.scrollIntoView(); }}>{say('Edit', 'แก้ไข')}</button>

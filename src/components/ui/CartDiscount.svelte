@@ -28,7 +28,7 @@
   {#if discount.code}
     <div class="flex items-center justify-between gap-3">
       {#if discount.checking}<span role="status"><BrandLoader size="inline" label={t('checking')} /></span>
-      {:else if discount.result}<span role="status">{t('applied', discount.result)}<strong class="block text-[#d8ba78]">−{formatPrice(discount.result.amountOff, lang)}</strong></span>
+      {:else if discount.result}<span role="status">{t('applied', discount.result)}{#if discount.result.maxOff !== null} ({t('upTo', { max: formatPrice(discount.result.maxOff, lang) })}){/if}<strong class="block text-[#d8ba78]">−{formatPrice(discount.result.amountOff, lang)}</strong></span>
       {:else}<strong>{discount.code}</strong>{/if}
       <button type="button" class="min-h-11 shrink-0 whitespace-nowrap px-2 underline" {disabled} onclick={() => discount.set('')}>{t('remove')}</button>
     </div>

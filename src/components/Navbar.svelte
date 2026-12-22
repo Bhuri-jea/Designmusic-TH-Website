@@ -106,7 +106,7 @@
     try {
       if(discount.checking)return;
       if(!shippingQuote||shippingStatus)throw new CheckoutError(shippingStatus||'shipping_unavailable');
-      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(discount.result?{discount:{code:discount.result.code,percent:discount.result.percent}}:{}),...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
+      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(discount.result?{discount:{code:discount.result.code,percent:discount.result.percent,amountOff:discount.result.amountOff}}:{}),...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
       announcePageLoading();
       window.location.assign(url);
     } catch (err) {

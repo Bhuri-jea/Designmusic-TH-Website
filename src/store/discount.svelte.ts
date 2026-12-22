@@ -2,7 +2,7 @@ import type { CartInput, Locale } from '../lib/catalog.ts';
 import { normalizeCode } from '../lib/discount.ts';
 
 const KEY = 'designmusic.discount.v1';
-export type DiscountResult = { code: string; percent: number; amountOff: number; subtotal: number };
+export type DiscountResult = { code: string; percent: number; amountOff: number; subtotal: number; maxOff: number | null };
 class DiscountStore {
   code = $state('');
   result = $state<DiscountResult | null>(null);

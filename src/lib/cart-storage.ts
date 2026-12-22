@@ -1,11 +1,11 @@
 import { quoteCart, quoteCartDetails, priceFor, type CartInput, type CartQuote, type Locale,type TrustedCatalogSku } from './catalog.ts';
 type Lot = CartInput & { entryId: string };
-export type FulfillmentContext = {country:string;method:string;amount?:number;recipient?:{name?:string};address?:Record<string,string|undefined>;discount?:{code:string;percent:number}};
+export type FulfillmentContext = {country:string;method:string;amount?:number;recipient?:{name?:string};address?:Record<string,string|undefined>;discount?:{code:string;percent:number;amountOff?:number}};
 type Attempt = {requestKey:string;locale:Locale;quote:CartQuote;lots:Lot[];orderId?:string;reconciled:boolean;fulfillment?:string;retired?:boolean};
 function fulfillmentIdentity(context?:FulfillmentContext):string|undefined {
  if(!context)return undefined;
  const address=context.address?Object.fromEntries(['line1','line2','city','state','postal_code','country'].map(key=>[key,key==='country'?(context.address?.[key]??'').trim().toUpperCase():(context.address?.[key]??'').trim()])):undefined;
- return canonical({country:context.country.trim().toUpperCase(),method:context.method,amount:context.amount??null,...(context.discount?{discount:`${context.discount.code}:${context.discount.percent}`}:{}),...(context.country.trim().toUpperCase()!=='TH'?{recipient:{name:context.recipient?.name?.trim()??''},address:address??null}:{})});
+ return canonical({country:context.country.trim().toUpperCase(),method:context.method,amount:context.amount??null,...(context.discount?{discount:`${context.discount.code}:${context.discount.percent}:${context.discount.amountOff??''}`}:{}),...(context.country.trim().toUpperCase()!=='TH'?{recipient:{name:context.recipient?.name?.trim()??''},address:address??null}:{})});
 }
 export type CartState = {version:1;items:Lot[];attempts:Attempt[]};
 export const CART_STORAGE_KEY='designmusic.cart.v1';

@@ -850,3 +850,20 @@ test('checkout refuses an expired code instead of charging the full price', asyn
     await assert.rejects(checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'OLD10' }, f.deps), (error: any) => error.code === 'discount_changed');
     assert.equal(f.creates.length, 0);
 });
+
+test('checkout stops the saving at the maximum and still balances', async () => {
+    const f = fixture();
+    const original = f.deps.rpc;
+    let reserved: any = null;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => {
+        if (name === 'check_discount_code') return { state: 'ok', code: 'BIG50', percent: 50, productSlugs: null, maxOffBaht: 100 } as T;
+        if (name === 'reserve_discounted_order') { reserved = args; return original<T>('reserve_order', args); }
+        return original<T>(name, args);
+    };
+    const thai = { ...body, locale: 'th', discountCode: 'BIG50' };
+    f.deps.shippingQuote = async (_i, _l, country, method) => ({ currency: 'thb', amount: 5000, weightGrams: 20, method: method as 'ems_local', country: country as string, subtotal: 104000, total: 109000, fxMarginApplied: false });
+    await checkout(new Request('https://shop.example.test'), thai, f.deps).catch(() => {});
+    assert.equal(reserved.p_lines[0].unitAmount, 47000);
+    assert.equal(reserved.p_amount_total, 99000);
+    assert.equal(reserved.p_checkout_parameters.discountAmount, 10000);
+});

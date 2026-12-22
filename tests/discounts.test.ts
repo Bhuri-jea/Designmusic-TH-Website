@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { applyDiscount, normalizeCode, validateDiscount } from '../src/lib/discount.ts';
-import { createDiscountHandlers, previewDiscount } from '../src/lib/server/discounts.ts';
+import { createDiscountHandlers, previewDiscount, requireDiscount } from '../src/lib/server/discounts.ts';
 import { runCheckout } from '../src/lib/checkout-client.ts';
 import { addCartItem, emptyCart, submitCart } from '../src/lib/cart-storage.ts';
 import { renderDesign, validateDesign, type Design } from '../src/lib/email-design.ts';
@@ -32,13 +32,37 @@ test('a code for chosen products leaves the others at full price, and never make
   assert.equal(applyDiscount([line('x', 1)], { code: 'BIG', percent: 90, productSlugs: null }).lines[0].unitAmount, 1);
 });
 
-const form = { code: 'save10', percent: 10, productSlugs: null, startsOn: null, endsOn: '2026-12-31', maxUses: 100, oncePerCustomer: true, active: true };
+test('a maximum saving is spread over the order and never exceeded', () => {
+  const cart = [line('plug', 19900, 3), line('flute', 690000, 1)];
+  const capped = applyDiscount(cart, { code: 'SAVE10', percent: 10, productSlugs: null, maxOff: 20000 });
+  assert.equal(capped.amountOff, 20000);
+  assert.equal(capped.capped, true);
+  assert.equal(capped.subtotal, capped.lines.reduce((sum, l) => sum + l.unitAmount * l.quantity, 0));
+  const small = applyDiscount([line('plug', 19900, 1)], { code: 'SAVE10', percent: 10, productSlugs: null, maxOff: 20000 });
+  assert.deepEqual([small.amountOff, small.capped], [1990, false]);
+  const three = applyDiscount([line('plug', 100000, 3)], { code: 'SAVE10', percent: 50, productSlugs: null, maxOff: 10000 });
+  assert.ok(three.amountOff <= 10000 && three.amountOff > 10000 - 3, 'three equal pieces can only miss the maximum by a satang or two');
+  for (const l of capped.lines) assert.ok(Number.isInteger(l.unitAmount) && l.unitAmount > 0);
+});
+
+test('the baht maximum is converted to the cart currency with the day rate, rounded down', async () => {
+  const rates = async () => ({ usdThb: 36, jpyThb: 0.24, date: '2026-12-22', source: 'Frankfurter' as const });
+  const call = (async () => ({ state: 'ok', code: 'SAVE10', percent: 10, productSlugs: null, maxOffBaht: 200 })) as never;
+  assert.equal((await requireDiscount('save10', ID, 'thb', call, rates)).maxOff, 20000);
+  assert.equal((await requireDiscount('save10', ID, 'usd', call, rates)).maxOff, 555);
+  assert.equal((await requireDiscount('save10', ID, 'jpy', call, rates)).maxOff, 833);
+  await assert.rejects(requireDiscount('save10', ID, 'usd', call, async () => { throw new HttpError(503, 'shipping_fx_unavailable'); }), (e: HttpError) => e.code === 'discount_rate_unavailable');
+  const free = (async () => ({ state: 'ok', code: 'SAVE10', percent: 10, productSlugs: null, maxOffBaht: null })) as never;
+  assert.equal((await requireDiscount('save10', ID, 'usd', free, async () => { throw Error('not needed'); })).maxOff, null);
+});
+
+const form = { code: 'save10', percent: 10, maxOffBaht: 200, productSlugs: null, startsOn: null, endsOn: '2026-12-31', maxUses: 100, oncePerCustomer: true, active: true };
 test('the admin form is checked and dates mean whole days in Bangkok', () => {
   const ok = validateDiscount(form)!;
   assert.equal(ok.code, 'SAVE10');
   assert.equal(ok.endsAt, '2026-12-31T16:59:59.000Z');
   assert.equal(validateDiscount({ ...form, startsOn: '2026-12-25' })!.startsAt, '2026-12-24T17:00:00.000Z');
-  for (const over of [{ code: 'x' }, { percent: 0 }, { percent: 91 }, { percent: 10.5 }, { productSlugs: [] }, { productSlugs: ['a b'] }, { endsOn: '2026-02-31' }, { endsOn: 'soon' }, { startsOn: '2027-01-01' }, { maxUses: 0 }, { maxUses: 1.5 }, { oncePerCustomer: 1 }, { extra: 1 }])
+  for (const over of [{ code: 'x' }, { percent: 0 }, { percent: 91 }, { percent: 10.5 }, { maxOffBaht: 0 }, { maxOffBaht: 1.5 }, { maxOffBaht: undefined }, { productSlugs: [] }, { productSlugs: ['a b'] }, { endsOn: '2026-02-31' }, { endsOn: 'soon' }, { startsOn: '2027-01-01' }, { maxUses: 0 }, { maxUses: 1.5 }, { oncePerCustomer: 1 }, { extra: 1 }])
     assert.equal(validateDiscount({ ...form, ...over }), null, JSON.stringify(over));
 });
 
@@ -49,7 +73,9 @@ function preview(state: Record<string, unknown> | null, over = {}) {
 }
 test('the cart preview returns the saving in the cart currency', async () => {
   const out = await preview({ state: 'ok', code: 'SAVE10', percent: 10, productSlugs: null });
-  assert.deepEqual(out, { code: 'SAVE10', percent: 10, amountOff: 4000, subtotal: 36000, currency: 'thb' });
+  assert.deepEqual(out, { code: 'SAVE10', percent: 10, amountOff: 4000, subtotal: 36000, currency: 'thb', maxOff: null });
+  const capped = await preview({ state: 'ok', code: 'SAVE10', percent: 10, productSlugs: null, maxOffBaht: 25 });
+  assert.deepEqual([capped.amountOff, capped.maxOff], [2500, 2500]);
 });
 test('every reason a code cannot be used has its own answer', async () => {
   for (const state of ['not_found', 'not_started', 'expired', 'used_up', 'already_used'])
@@ -72,6 +98,8 @@ test('checkout sends the code, and a changed code starts a new payment instead o
   const cheaper = await submitCart(plain.state, 'th', undefined, { country: 'TH', method: 'ems_local', discount: { code: 'SAVE10', percent: 10 } });
   assert.equal(again.request.requestKey, plain.request.requestKey);
   assert.notEqual(cheaper.request.requestKey, plain.request.requestKey);
+  const newLimit = await submitCart(cheaper.state, 'th', undefined, { country: 'TH', method: 'ems_local', discount: { code: 'SAVE10', percent: 10, amountOff: 500 } });
+  assert.notEqual(newLimit.request.requestKey, cheaper.request.requestKey, 'a different saving is a new payment');
 });
 
 function admin(over = {}) {
