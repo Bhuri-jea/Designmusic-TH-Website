@@ -46,16 +46,16 @@ test('the body becomes escaped paragraphs; only http(s) addresses become links',
 const env = (name: string) => ({ EMAIL_FROM: 'Design Music <shop@example.test>', APP_ORIGIN: 'https://shop.example.test', SELLER_EMAIL: 'owner@example.test' } as Record<string, string>)[name];
 const mail = (over: Record<string, unknown> = {}) => ({ campaignId: ID, recipient: 'buyer@example.test', name: 'Buyer', locale: 'th', subject: 'Big sale', body: 'Hello <world>\n\nhttps://shop.example.test/product', unsubscribeToken: TOKEN, ...over });
 
-test('a promotional email has the unsubscribe link in the body and the one-click headers', () => {
-  const m = notification('marketing_email', mail(), env) as { from: string; to: string; subject: string; html: string; text: string; headers: Record<string, string> };
+test('a promotional email links to the unsubscribe confirmation page and gives mail apps no one-click button', () => {
+  const m = notification('marketing_email', mail(), env) as { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> };
   assert.equal(m.to, 'buyer@example.test');
   assert.equal(m.from, 'Design Music <shop@example.test>');
   assert.equal(m.subject, 'Big sale');
   assert.match(m.html, /Hello &lt;world&gt;/);
   assert.match(m.html, new RegExp(`href="https://shop\\.example\\.test/th/unsubscribe\\?token=${TOKEN}"`));
   assert.match(m.text, new RegExp(`https://shop\\.example\\.test/th/unsubscribe\\?token=${TOKEN}`));
-  assert.equal(m.headers['List-Unsubscribe'], `<https://shop.example.test/api/unsubscribe?token=${TOKEN}>`);
-  assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  assert.equal(m.headers, undefined);
+  assert.doesNotMatch(m.html + m.text, /\/api\/unsubscribe/);
   assert.equal((notification('marketing_email', mail({ test: true }), env) as { subject: string }).subject, '[Test] Big sale');
   assert.equal((notification('marketing_email', mail({ locale: 'en' }), env) as { html: string }).html.includes('/th/unsubscribe'), false);
 });
@@ -86,7 +86,8 @@ test('a queued promotion is not sent to someone who unsubscribed after it was qu
   await dispatchOutbox(mailDeps(true, [], sent));
   assert.equal(sent.length, 1);
   const body = JSON.parse(String(sent[0].body));
-  assert.equal(body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  assert.equal(body.headers, undefined);
+  assert.match(body.html, /\/th\/unsubscribe\?token=/);
 });
 
 test('the scheduler queues due campaigns before sending, and a failure there does not stop sending', async () => {

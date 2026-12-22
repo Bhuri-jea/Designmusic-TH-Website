@@ -35,7 +35,7 @@ export const consentPath = (locale: ConsentLocale, returnTo: string) => `${local
 export const isUnsubscribeToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-// `page` goes in the email body; `oneClick` goes in the List-Unsubscribe header (mail apps POST to it).
+// Goes in the email body. The page asks the member to confirm; there is deliberately no List-Unsubscribe header (owner's choice).
 export function unsubscribeLinks(origin: string, token: string, locale: ConsentLocale) {
-  return { page: `${origin}${localized('/unsubscribe', locale)}?token=${token}`, oneClick: `${origin}/api/unsubscribe?token=${token}` };
+  return { page: `${origin}${localized('/unsubscribe', locale)}?token=${token}` };
 }

@@ -83,7 +83,6 @@ export function notification(topic: string, payload: Record<string, unknown>, en
    subject: (payload.test === true ? '[Test] ' : '') + subject.trim(),
    html: '<!doctype html><html lang="' + locale + '"><body>' + greeting + bodyToHtml(body) + '<hr><p style="color:#666;font-size:12px">' + escape(footer) + ' <a href="' + escape(links.page) + '">' + escape(unsubscribe) + '</a></p></body></html>',
    text: bodyToText(body) + '\n\n--\n' + footer + '\n' + unsubscribe + ': ' + links.page,
-   headers: { 'List-Unsubscribe': '<' + links.oneClick + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   };
  }
  const booking = topic === 'booking_buyer' || topic === 'booking_seller';

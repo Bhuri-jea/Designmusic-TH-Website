@@ -52,10 +52,10 @@ test('the consent page path is localized and carries an encoded return path', ()
   assert.equal(consentPath('th', '/th/booking'), '/th/consent?returnTo=%2Fth%2Fbooking');
 });
 
-test('unsubscribe links point at the localized page and the one-click endpoint', () => {
+test('the unsubscribe link points at the localized confirmation page', () => {
   const links = unsubscribeLinks('https://designmusic-th.com', TOKEN, 'th');
   assert.equal(links.page, `https://designmusic-th.com/th/unsubscribe?token=${TOKEN}`);
-  assert.equal(links.oneClick, `https://designmusic-th.com/api/unsubscribe?token=${TOKEN}`);
+  assert.deepEqual(Object.keys(links), ['page']);
   assert.equal(unsubscribeLinks('https://designmusic-th.com', TOKEN, 'en').page, `https://designmusic-th.com/unsubscribe?token=${TOKEN}`);
 });
 
@@ -93,7 +93,7 @@ test('marketing can only be switched after the current terms were accepted', asy
 
 test('the unsubscribe link works without signing in, only by POST with a real token', async () => {
   const { handlers, calls } = setup();
-  const post = (query: string) => new Request('https://site.test/api/unsubscribe' + query, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
+  const post = (query: string) => new Request('https://site.test/api/unsubscribe' + query, { method: 'POST' });
   assert.equal((await handlers.unsubscribe(post('?token=' + TOKEN))).status, 200);
   assert.deepEqual(calls.unsubscribe[0], [TOKEN]);
   for (const query of ['', '?token=abc', '?token=' + TOKEN + 'x']) assert.equal((await handlers.unsubscribe(post(query))).status, 400);
