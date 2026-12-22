@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { validateCampaign, parseAction, bodyToHtml, bodyToText } from '../src/lib/marketing.ts';
+import { validateCampaign, parseAction } from '../src/lib/marketing.ts';
 import { createMarketingHandlers } from '../src/lib/server/marketing.ts';
 import { notification } from '../src/lib/server/notifications.ts';
 import { dispatchOutbox, runScheduler, type OutboxDependencies } from '../src/lib/server/outbox.ts';
@@ -13,12 +13,14 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const TOKEN = '123e4567-e89b-42d3-a456-426614174000';
 const NOW = Date.parse('2026-12-22T06:00:00Z');
 
-test('a campaign needs a one-line subject, a body and a known audience', () => {
-  assert.deepEqual(validateCampaign({ subject: ' Sale ', body: 'Hello', audience: 'th' }), { subject: 'Sale', body: 'Hello', audience: 'th' });
-  assert.deepEqual(validateCampaign({ id: ID, subject: 'S', body: 'B', audience: 'all' }), { id: ID, subject: 'S', body: 'B', audience: 'all' });
-  for (const bad of [{ subject: '', body: 'B', audience: 'all' }, { subject: 'S', body: '  ', audience: 'all' }, { subject: 'a\nb', body: 'B', audience: 'all' },
-    { subject: 'x'.repeat(151), body: 'B', audience: 'all' }, { subject: 'S', body: 'x'.repeat(5001), audience: 'all' }, { subject: 'S', body: 'B', audience: 'fr' },
-    { id: 'nope', subject: 'S', body: 'B', audience: 'all' }, { subject: 'S', body: 'B', audience: 'all', extra: 1 }, null, 'x'])
+const DESIGN = { theme: 'classic', preheader: '', blocks: [{ type: 'text', title: '', text: 'Hello <world>' }] };
+const WITH_PRODUCT = { ...DESIGN, blocks: [{ type: 'products', title: 'Picks', slugs: ['plug'] }] };
+
+test('a campaign needs a one-line subject, a complete design and a known audience', () => {
+  assert.deepEqual(validateCampaign({ subject: ' Sale ', design: DESIGN, audience: 'th' }), { subject: 'Sale', design: DESIGN, audience: 'th' });
+  assert.equal(validateCampaign({ id: ID, subject: 'S', design: DESIGN, audience: 'all' })?.id, ID);
+  for (const bad of [{ subject: '', design: DESIGN, audience: 'all' }, { subject: 'S', audience: 'all' }, { subject: 'S', design: { ...DESIGN, blocks: [] }, audience: 'all' }, { subject: 'a\nb', design: DESIGN, audience: 'all' },
+    { subject: 'x'.repeat(151), design: DESIGN, audience: 'all' }, { subject: 'S', design: DESIGN, audience: 'fr' }, { id: 'nope', subject: 'S', design: DESIGN, audience: 'all' }, { subject: 'S', design: DESIGN, audience: 'all', extra: 1 }, null, 'x'])
     assert.equal(validateCampaign(bad), null, JSON.stringify(bad));
 });
 
@@ -31,16 +33,6 @@ test('actions: test and cancel need an id; schedule also needs the recipient cou
     { action: 'schedule', id: ID, at: 'tomorrow', expectedCount: 1 }, { action: 'schedule', id: ID, at: '2026-12-01T00:00:00Z', expectedCount: 1 }, { action: 'schedule', id: ID, at: '2027-12-01T00:00:00Z', expectedCount: 1 },
     { action: 'send', id: ID }, { action: 'test' }, { action: 'test', id: 'x' }, { action: 'test', id: ID, extra: 1 }])
     assert.equal(parseAction(bad, NOW), null, JSON.stringify(bad));
-});
-
-test('the body becomes escaped paragraphs; only http(s) addresses become links', () => {
-  const html = bodyToHtml('Hi <b>there</b> & welcome\nsecond line\n\nVisit https://designmusic-th.com/product now.\n\njavascript:alert(1) and "quotes"');
-  assert.match(html, /<p>Hi &lt;b&gt;there&lt;\/b&gt; &amp; welcome<br>second line<\/p>/);
-  assert.match(html, /<a href="https:\/\/designmusic-th\.com\/product">https:\/\/designmusic-th\.com\/product<\/a> now\./);
-  assert.doesNotMatch(html, /<a href="javascript/);
-  assert.match(html, /&quot;quotes&quot;/);
-  assert.doesNotMatch(html, /<b>/);
-  assert.equal(bodyToText('a\r\n\r\n\r\nb'), 'a\n\nb');
 });
 
 const env = (name: string) => ({ EMAIL_FROM: 'Design Music <shop@example.test>', APP_ORIGIN: 'https://shop.example.test', SELLER_EMAIL: 'owner@example.test' } as Record<string, string>)[name];
@@ -61,8 +53,22 @@ test('a promotional email links to the unsubscribe confirmation page and gives m
 });
 
 test('a promotional email with a bad token, subject or address is never built', () => {
-  for (const over of [{ unsubscribeToken: 'nope' }, { subject: 'a\r\nBcc: x@evil.test' }, { subject: '' }, { recipient: 'not-an-email' }, { body: 5 }])
+  for (const over of [{ unsubscribeToken: 'nope' }, { subject: 'a\r\nBcc: x@evil.test' }, { subject: '' }, { recipient: 'not-an-email' }, { body: 5 }, { design: { theme: 'x' } }])
     assert.throws(() => notification('marketing_email', mail(over), env), undefined, JSON.stringify(over));
+});
+
+test('a designed campaign carries live product prices in the member language when it leaves', async () => {
+  const requests: RequestInit[] = [], asked: string[] = [];
+  const deps = mailDeps(true, [], requests);
+  const rpc = deps.rpc;
+  deps.rpc = async <T>(name: string, a: Record<string, unknown>) => { const out = await rpc<any>(name, a); if (name === 'claim_outbox') out[0].payload = mail({ design: WITH_PRODUCT }); return out as T; };
+  deps.products = async locale => { asked.push(locale); return [{ slug: 'plug', name: 'End Plug', image: '/images/a.jpg', price: '฿500.00', from: false, badge: '' }]; };
+  await dispatchOutbox(deps);
+  assert.deepEqual(asked, ['th']);
+  assert.match(JSON.parse(String(requests[0].body)).html, /End Plug[\s\S]*฿500\.00/);
+  deps.products = async () => { throw new Error('db'); };
+  assert.equal((await dispatchOutbox(deps)).sent, 0, 'an email without its products waits for a retry');
+  assert.equal(requests.length, 1);
 });
 
 function mailDeps(opted: boolean, calls: string[], requests: RequestInit[]): OutboxDependencies {
@@ -124,7 +130,7 @@ const send = (method: string, body: unknown, origin = 'https://shop.test') => ne
 test('only the admin can see or change campaigns', async () => {
   const { handlers, calls } = setup({ authorize: async () => { throw new HttpError(403, 'forbidden'); } });
   assert.equal((await handlers.list(new Request('https://shop.test/api/admin/marketing'))).status, 403);
-  assert.equal((await handlers.save(send('PUT', { subject: 'S', body: 'B', audience: 'all' }))).status, 403);
+  assert.equal((await handlers.save(send('PUT', { subject: 'S', design: DESIGN, audience: 'all' }))).status, 403);
   assert.equal((await handlers.act(send('POST', { action: 'cancel', id: ID }))).status, 403);
   assert.equal(Object.values(calls).flat().length, 0);
 });
@@ -138,14 +144,14 @@ test('the list shows campaigns and how many members each audience would reach', 
 
 test('saving a draft validates first and reports a locked campaign', async () => {
   const { handlers, calls } = setup();
-  assert.equal((await handlers.save(send('PUT', { subject: '', body: 'B', audience: 'all' }))).status, 400);
+  assert.equal((await handlers.save(send('PUT', { subject: '', design: DESIGN, audience: 'all' }))).status, 400);
   assert.equal(calls.save.length, 0);
-  const ok = await handlers.save(send('PUT', { subject: 'Sale', body: 'Hi', audience: 'th' }));
+  const ok = await handlers.save(send('PUT', { subject: 'Sale', design: DESIGN, audience: 'th' }));
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).id, ID);
-  assert.deepEqual(calls.save[0], [{ subject: 'Sale', body: 'Hi', audience: 'th' }, 'admin-subject']);
+  assert.deepEqual(calls.save[0], [{ subject: 'Sale', design: DESIGN, audience: 'th' }, 'admin-subject']);
   const locked = setup({ save: async () => { throw new SupabaseRequestError(409, '23514'); } });
-  const res = await locked.handlers.save(send('PUT', { id: ID, subject: 'S', body: 'B', audience: 'all' }));
+  const res = await locked.handlers.save(send('PUT', { id: ID, subject: 'S', design: DESIGN, audience: 'all' }));
   assert.equal(res.status, 409);
   assert.equal((await res.json()).error, 'campaign_locked');
 });
