@@ -151,10 +151,10 @@ test('the scheduler finds missed payments, and Stripe refunds appear on the bill
   Object.assign(s.sessions.get('cs_1'), { status: 'complete', payment_status: 'paid', payment_intent: 'pi_1' });
   assert.deepEqual(await reconcileRepairBills(s.deps, async () => [{ token: TOKEN }]), { checked: 1, errors: 0 });
   assert.equal(s.bill().status, 'paid');
-  let amount = 0;
-  const stripe = { refunds: { list: async () => ({ data: [{ status: 'succeeded', amount: 300 }, { status: 'failed', amount: 999 }] }) } } as never;
-  assert.equal(await syncBillRefund('pi_1', stripe, { rpc: (async (_n: string, a: any) => { amount = a.p_amount; }) as never, select: (async () => [{ id: ID }]) as never }), true);
-  assert.equal(amount, 300);
+  let recorded: any = null;
+  const stripe = { refunds: { list: async () => ({ data: [{ id: 're_1', status: 'succeeded', amount: 300, created: 1798000000 }, { id: 're_2', status: 'failed', amount: 999, created: 1798000001 }] }) } } as never;
+  assert.equal(await syncBillRefund('pi_1', stripe, { rpc: (async (_n: string, a: any) => { recorded = a; }) as never, select: (async () => [{ id: ID }]) as never }), true);
+  assert.deepEqual(recorded, { p_id: ID, p_refunds: [{ id: 're_1', amount: 300, createdAt: new Date(1798000000000).toISOString() }] });
   assert.equal(await syncBillRefund('pi_other', stripe, { rpc: (async () => {}) as never, select: (async () => []) as never }), false);
 });
 test('bill emails carry the private link, escape the text and reach the right person', () => {

@@ -155,7 +155,7 @@ export async function syncBillRefund(paymentIntent: string, stripe: Pick<Stripe,
   const rows = await deps.select<{ id: string }>('repair_bills', { payment_intent_id: `eq.${paymentIntent}`, limit: '1' });
   if (!rows.length) return false;
   const refunds = await stripe.refunds.list({ payment_intent: paymentIntent, limit: 100 });
-  await deps.rpc('set_repair_refund', { p_id: rows[0].id, p_amount: refunds.data.filter(refund => refund.status === 'succeeded').reduce((sum, refund) => sum + refund.amount, 0) });
+  await deps.rpc('record_repair_refunds', { p_id: rows[0].id, p_refunds: refunds.data.filter(refund => refund.status === 'succeeded').map(refund => ({ id: refund.id, amount: refund.amount, createdAt: new Date(refund.created * 1000).toISOString() })) });
   return true;
 }
 

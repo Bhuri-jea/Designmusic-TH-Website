@@ -3,11 +3,12 @@
   import { onMount,untrack } from 'svelte';
   import AdminRefundAllocation from './AdminRefundAllocation.svelte';
   import type { AdminLocale } from '../../lib/admin-ui-i18n';
-  import type { MonthlySummary as Summary, BahtSummary } from '../../lib/monthly-report';
+  import type { MonthlySummary as Summary, BahtSummary, RepairIncome } from '../../lib/monthly-report';
   let { lang = 'en',refreshVersion=0 } = $props<{ lang?: AdminLocale;refreshVersion?:number }>();
   let seenVersion=0;
   $effect(()=>{if(refreshVersion!==seenVersion){seenVersion=refreshVersion;untrack(()=>{void load();});}});
   let bahtSummary = $state<BahtSummary|null>(null);
+  let repair = $state<RepairIncome|null>(null), loaded = $state(false);
   let month = $state(''), rows = $state<Summary[]>([]), loading = $state(true), error = $state(''), requestNo = 0;
   const labels = {
     en: { missingDate: 'paid orders have no payment date and are excluded from monthly totals until repaired (all dates).', title: 'Monthly sales', month: 'Month (Bangkok time)', reload: 'Reload summary', paid: 'Paid orders', net: 'Merchandise sales after refunds', shipping: 'Shipping collected', refunded: 'Refunds', refundedOrders: 'Orders refunded', shippingRefunded: 'Shipping refunded', provisional: 'refunds need merchandise/shipping allocation. Merchandise net is provisional.', estimated: 'paid dates were estimated for older orders.', note: 'Payments and successful refunds are counted in the month they occurred, in Bangkok time. Shipping is separate. This is a sales summary, not profit, tax totals or bank settlement.', error: 'Could not load the summary. Check the required database migration and try again.', loading: 'Loading…', currency: 'Currency' },
@@ -20,17 +21,23 @@
     th: { title:'สรุปเป็นเงินบาท', estimate:'ประมาณการรวม USD, JPY และ THB ด้วยอัตราอ้างอิงปัจจุบัน ไม่บวกส่วนเพิ่ม ยอดชำระจริงคงเป็นสกุลเงินเดิม ไม่ใช่ยอดเงินเข้าธนาคาร', rates:'วันที่อัตรา Frankfurter', identity:'ช่วงนี้มีเฉพาะยอดเงินบาท จึงไม่ต้องใช้อัตราแลกเปลี่ยน', unavailable:'ไม่สามารถโหลดอัตราแลกเปลี่ยนปัจจุบัน จึงยังรวมยอดไม่ได้ โปรดโหลดสรุปใหม่อีกครั้ง', stale:'อัตราแลกเปลี่ยนที่มีเก่ากว่าสี่วัน จึงยังไม่แสดงยอดรวม โปรดโหลดอัตราปัจจุบันใหม่', perUsd:'บาทต่อ USD', perJpy:'บาทต่อ JPY' },
   };
   const bt = $derived(bahtLabels[lang]);
+  const repairLabels = {
+    en: { products: 'Product sales', title: 'Repair income', note: 'Repair bills paid through the payment link this month, after discount codes. Not included in product sales. Cash and bank transfers are not known to the site.', net: 'Repair income after refunds', gross: 'Paid', refund: 'Refunds', bills: 'Paid bills', review: 'payments do not match their bill. Check them on the Repair bills page.', failed: 'Repair income could not be loaded. Check the required database migration and try again.', open: 'Open repair bills' },
+    th: { products: 'ยอดขายสินค้า', title: 'รายได้ค่าซ่อม', note: 'ใบแจ้งค่าซ่อมที่ชำระผ่านลิงก์ในเดือนนี้ หลังหักโค้ดส่วนลด ไม่รวมอยู่ในยอดขายสินค้า และไม่รวมเงินสดหรือการโอนที่ชำระนอกเว็บไซต์', net: 'รายได้ค่าซ่อม หลังหักคืนเงิน', gross: 'ยอดที่ชำระ', refund: 'คืนเงิน', bills: 'ใบที่ชำระแล้ว', review: 'รายการชำระไม่ตรงกับใบแจ้ง กรุณาตรวจที่หน้าใบแจ้งค่าซ่อม', failed: 'โหลดรายได้ค่าซ่อมไม่ได้ โปรดตรวจสอบ migration ฐานข้อมูลแล้วลองอีกครั้ง', open: 'เปิดหน้าใบแจ้งค่าซ่อม' },
+  };
+  const rt = $derived(repairLabels[lang]);
+  const repairCount = $derived((repair?.summary ?? []).reduce((sum, row) => ({ paid: sum.paid + row.paidBills, review: sum.review + row.needsReview }), { paid: 0, review: 0 }));
   const warningTotals = $derived(rows.reduce((sum,row)=>({unallocatedRefunds:sum.unallocatedRefunds+row.unallocatedRefunds,unknownPaidDates:sum.unknownPaidDates+row.unknownPaidDates,estimatedPaidDates:sum.estimatedPaidDates+row.estimatedPaidDates}),{unallocatedRefunds:0,unknownPaidDates:0,estimatedPaidDates:0}));
   function thb(value: number) { return new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-US', { style: 'currency', currency: 'THB' }).format(value); }
   async function load() {
     const version = ++requestNo;
-    loading = true; error = ''; rows = []; bahtSummary = null;
+    loading = true; error = ''; rows = []; bahtSummary = null; repair = null; loaded = false;
     try {
       const response = await fetch('/api/admin/monthly-dashboard' + (month ? `?month=${encodeURIComponent(month)}` : ''), { cache: 'no-store' });
       if (!response.ok) throw Error();
       const data = await response.json();
       if (version !== requestNo) return;
-      month = data.month; rows = data.summary; bahtSummary = data.bahtSummary;
+      month = data.month; rows = data.summary; bahtSummary = data.bahtSummary; repair = data.repair ?? null; loaded = true;
     } catch { if (version === requestNo) error = t.error; }
     finally { if (version === requestNo) loading = false; }
   }
@@ -46,7 +53,8 @@
   {#if rows.length}<p class="mt-4 text-lg font-medium">{t.paid}: {totalPaidOrders}</p>{/if}
   {#if loading}<BrandLoader label={t.loading} />{:else}<p role="status" aria-live="polite" class="mt-3 text-amber-200">{error}</p>{/if}
   {#if bahtSummary}
-    <article class="mt-3 rounded-xl border border-white/15 bg-black/20 p-4 md:p-6">
+    <article class="mt-3 rounded-xl border border-white/15 bg-black/20 p-4 md:p-6" aria-labelledby="product-sales-title">
+      <h3 id="product-sales-title" class="text-xl font-medium">{rt.products}</h3>
       <p class="mt-2 text-sm text-neutral-300">{bt.estimate}</p>
       {#if bahtSummary.rates}<p class="mt-2 text-sm text-neutral-300">{bt.rates}: {bahtSummary.rates.date} · {bahtSummary.rates.usdThb.toFixed(4)} {bt.perUsd} · {bahtSummary.rates.jpyThb.toFixed(4)} {bt.perJpy}</p>{/if}
       {#if bahtSummary.status === 'available' && bahtSummary.totals}
@@ -65,4 +73,24 @@
     </article>
   {/if}
   <AdminRefundAllocation {lang} onSaved={load}/>
+  {#if loaded}
+    <article class="mt-6 rounded-xl border border-white/15 bg-black/20 p-4 md:p-6" aria-labelledby="repair-income-title">
+      <h3 id="repair-income-title" class="text-xl font-medium">{rt.title}</h3>
+      {#if !repair}<p class="mt-3 text-amber-200" role="status">{rt.failed}</p>
+      {:else}
+        <p class="mt-2 text-sm text-neutral-300">{rt.note}</p>
+        {#if repair.bahtSummary.rates}<p class="mt-2 text-sm text-neutral-300">{bt.rates}: {repair.bahtSummary.rates.date}</p>{/if}
+        {#if repair.bahtSummary.totals}
+          <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div><dt class="text-neutral-300">{rt.net}</dt><dd class="mt-1 text-2xl font-medium">{thb(repair.bahtSummary.totals.netTHB)}</dd></div>
+            <div><dt class="text-neutral-300">{rt.gross}</dt><dd class="mt-1 text-lg">{thb(repair.bahtSummary.totals.grossTHB)}</dd></div>
+            <div><dt class="text-neutral-300">{rt.refund}</dt><dd class="mt-1 text-lg">{thb(repair.bahtSummary.totals.refundTHB)}</dd></div>
+            <div><dt class="text-neutral-300">{rt.bills}</dt><dd class="mt-1 text-lg">{repairCount.paid}</dd></div>
+          </dl>
+        {:else}<p class="mt-4 text-amber-200" role="status">{repair.bahtSummary.status === 'stale' ? bt.stale : bt.unavailable}</p>{/if}
+        {#if repairCount.review}<p class="mt-4 text-sm text-amber-200">{repairCount.review} {rt.review}</p>{/if}
+      {/if}
+      <a class="btn mt-4" href={(lang === 'th' ? '/th' : '') + '/admin/repair-bills'}>{rt.open}</a>
+    </article>
+  {/if}
 </section>

@@ -1,4 +1,4 @@
--- Run in the Supabase SQL Editor after migration 20261223000004_repair_bills.sql. Everything is rolled back.
+-- Run in the Supabase SQL Editor after migration 20261223000005_repair_income.sql. Everything is rolled back.
 begin;
 do $$
 declare b jsonb; c jsonb; code uuid; bill jsonb := '{"customerName":"Test","customerEmail":"Buyer@example.invalid","locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}'; failed boolean; claimed public.outbox;
@@ -30,7 +30,16 @@ begin
  assert failed,'a cancelled bill cannot be paid';
  c := public.apply_repair_payment((c->>'id')::uuid,'cs_late',100000,'thb','pi_2');
  assert c->>'status'='paid' and (c->>'needsReview')::boolean,'late money is recorded and flagged';
- perform public.set_repair_refund((b->>'id')::uuid,90000);
+ perform public.record_repair_refunds((b->>'id')::uuid,jsonb_build_array(jsonb_build_object('id','re_a','amount',40000,'createdAt','2001-03-05T00:00:00Z'),jsonb_build_object('id','re_b','amount',50000,'createdAt','2001-04-01T00:00:00Z')));
+ perform public.record_repair_refunds((b->>'id')::uuid,jsonb_build_array(jsonb_build_object('id','re_a','amount',40000,'createdAt','2001-03-05T00:00:00Z'),jsonb_build_object('id','re_b','amount',50000,'createdAt','2001-04-01T00:00:00Z')));
+ update public.repair_bills set paid_at='2001-02-28T17:00:00Z' where id=(b->>'id')::uuid; -- 1 March in Bangkok
+ select x into c from jsonb_array_elements(public.admin_repair_income('2001-03-01')) x where x->>'currency'='thb';
+ assert (c->>'paidBills')::int=1 and (c->>'grossMinor')::bigint=90000 and (c->>'refundMinor')::bigint=40000 and (c->>'netMinor')::bigint=50000,'March: the discounted payment and only the March refund';
+ select x into c from jsonb_array_elements(public.admin_repair_income('2001-04-01')) x where x->>'currency'='thb';
+ assert (c->>'paidBills')::int=0 and (c->>'netMinor')::bigint=-50000,'April: the later refund counts in its own month';
+ select x into c from jsonb_array_elements(public.admin_repair_income('2001-02-01')) x where x->>'currency'='thb';
+ assert (c->>'grossMinor')::bigint=0,'nothing in February';
+ assert not public.admin_monthly_dashboard('2001-03-01')::text like '%90000%','product sales do not include repairs';
  assert (public.repair_bill_by_token(repeat('a',32))->>'refundedAmount')::bigint=90000,'refund shown';
  delete from public.outbox;
  insert into public.outbox(topic,dedupe_key,payload) values('marketing_email','m1','{}'),('order_paid_buyer','o1','{}');
