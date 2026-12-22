@@ -28,3 +28,15 @@ test('pickReadyIds preselects at most 100 ready orders', () => {
   assert.equal(ids.includes('o0'), false);
   assert.equal(ids[0], 'o1');
 });
+
+test('the admin menu and page say "ส่วนแบ่ง" / "Revenue share", not royalty', async () => {
+  const { readFileSync } = await import('node:fs');
+  const files = ['src/layouts/AdminLayout.astro', 'src/pages/admin/royalty.astro', 'src/pages/th/admin/royalty.astro', 'src/components/account/RoyaltyManager.svelte'];
+  const text = Object.fromEntries(files.map(f => [f, readFileSync(f, 'utf8')]));
+  assert.match(text[files[0]], /label: th \? 'ส่วนแบ่ง' : 'Revenue share'/);
+  assert.match(text[files[2]], /title="ส่วนแบ่ง · จัดการร้านค้า"/);
+  assert.match(text[files[1]], /title="Revenue share · Seller preparation"/);
+  for (const f of files) assert.doesNotMatch(text[f], /ค่าลิขสิทธิ์/, f);
+  assert.doesNotMatch(text[files[0]], /label: th \? [^}]*'Royalty'/);
+  assert.doesNotMatch(text[files[1]], /title="Royalty/);
+});

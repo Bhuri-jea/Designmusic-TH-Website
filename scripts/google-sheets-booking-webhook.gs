@@ -41,7 +41,7 @@ function doPost(e) {
     if (row === -1) row = sheet.getLastRow() + 1;
     sheet.getRange(row, 1, 1, 13).setValues([[
       body.bookingId, body.startAt, body.endAt, body.timeZone, safeCell(customer.name),
-      safeCell(customer.email), safeCell(customer.phone), body.instrument, body.service,
+      safeCell(customer.email), safeCell(customer.phone), body.instrument, safeCell(body.service),
       safeCell(body.notes), body.status, body.version, safeCell(customer.contactInformation)
     ]]);
     // Commit buffered sheet writes while the exclusive lock is still held.
@@ -87,8 +87,8 @@ function validateReport(body, secret) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || body.reportSecret !== secret ||
     Object.keys(body).sort().join(',') !== ['reportSecret','bookingId','startAt','endAt','timeZone','customer','instrument','service','notes','status','version'].sort().join(',') ||
     typeof body.bookingId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(body.bookingId) ||
-    body.timeZone !== 'Asia/Bangkok' || ['soprano','alto','tenor','baritone','bassoon','other'].indexOf(body.instrument) < 0 ||
-    ['basic','standard','overhaul','assessment'].indexOf(body.service) < 0 || body.instrument === 'bassoon' && body.service === 'basic' ||
+    body.timeZone !== 'Asia/Bangkok' || ['soprano','alto','tenor','baritone','bassoon','clarinet','other'].indexOf(body.instrument) < 0 ||
+    !validServiceName(body.service) || body.instrument === 'bassoon' && body.service === 'basic' ||
     ['confirmed','cancelled'].indexOf(body.status) < 0 || !Number.isInteger(body.version) || body.version < 1 ||
     typeof body.notes !== 'string' || body.notes.length > 2000 ||
     !validInstant(body.startAt) || !validInstant(body.endAt) || Date.parse(body.endAt) - Date.parse(body.startAt) !== 3600000) throw new Error('invalid_report');
@@ -108,6 +108,11 @@ function reportCustomer(customer) {
       typeof customer.accountEmail !== 'string' || customer.accountEmail.length > 320)) throw new Error('invalid_customer');
   return { name: current ? customer.contactName : customer.name, email: current ? customer.accountEmail : customer.email,
     phone: customer.contactPhone || customer.phone || '', contactInformation: current ? customer.contactInformation : '' };
+}
+// Built-in services arrive as their id. A service the owner created arrives as its display name, so it is checked like text.
+function validServiceName(value) {
+  if (['basic','standard','overhaul','assessment'].indexOf(value) >= 0) return true;
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 300 && !/[\x00-\x1f\x7f]/.test(value);
 }
 function validContact(value, limit) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= limit && !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value);

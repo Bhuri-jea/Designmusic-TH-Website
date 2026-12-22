@@ -57,3 +57,37 @@ Static HTML previews intentionally disable backend actions. Previously they disa
 ## Database reset
 
 All test data was declared disposable, but this repair does not need a reset. No production database changes were made by the implementation. The guarded retry above is the only database action required for this particular failed delivery after updating the script.
+
+## Second cause: bookings of owner-created services and the clarinet (Job 33)
+
+The same "Transport acknowledgment" appeared for a booking whose repair service was created in Admin > Repair guide, or whose instrument is the clarinet. The website sends the service's display name (for example "Spring replacement") instead of the service id, and the script only accepted `basic`, `standard`, `overhaul` and `assessment`. It also did not know the clarinet. Both were rejected with {ok:false}. Built-in services were never affected. The script now accepts the clarinet and any service name of 1 to 300 characters without control characters, and escapes a name that starts like a spreadsheet formula. Redeploy it with the steps in "Fix the deployed Google script" above. Saving the editor alone is not enough.
+
+Check what the failed job carries (no contact values are returned):
+
+```sql
+select id, topic, status, attempts, last_error,
+       payload->>'bookingId' as booking_id,
+       payload->>'instrument' as instrument,
+       payload->>'service' as service,
+       payload->'customer'->>'repairServiceName' as service_name
+from public.outbox
+where id = 33;
+```
+
+If `service_name` is filled, or the instrument is `clarinet`, this is the cause above. If both are plain built-in values, the deployed script is probably an older version than this repository: redeploy it anyway and, if the job fails again, inspect the Apps Script execution log.
+
+After the new version is deployed, requeue only that job:
+
+```sql
+update public.outbox
+set status = 'pending', attempts = 0, last_error = null,
+    lease_owner = null, lease_until = null
+where id = 33
+  and topic = 'booking_google'
+  and status = 'failed'
+  and last_error = 'transport_acknowledgment'
+returning id, topic, status, attempts;
+```
+
+Other jobs listed under "Items needing attention" with the same cause can be requeued the same way by changing the id. Deliveries are idempotent, so a replay does not duplicate the Sheet row or the Calendar event.
+

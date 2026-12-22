@@ -9,4 +9,4 @@ let allowed = false, authStatus = 0, message = 'เครื่องมือ�
 try { await requireAdmin(Astro.request); allowed = true; }
 catch (error) { if (error instanceof HttpError) { authStatus = error.status; Astro.response.status = error.status; message = error.status === 401 ? 'เข้าสู่ระบบด้วยบัญชี Google ที่ได้รับอนุญาตเพื่อจัดการร้านค้า' : error.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลร้านค้า' : 'เครื่องมือผู้ขายไม่พร้อมใช้งาน โปรดลองอีกครั้ง'; } }
 ---
-<Layout active="royalty" title="ค่าลิขสิทธิ์ · จัดการร้านค้า" lang="th">{allowed ? <RoyaltyManager client:load lang="th"/> : <div class="max-w-3xl mx-auto px-6 py-32"><h1 class="font-serif text-4xl mb-6">จัดการร้านค้า</h1><p>{message}</p>{authStatus === 401 && <a class="btn mt-6" href="/th/login?returnTo=%2Fth%2Fadmin%2Froyalty">เข้าสู่ระบบ</a>}</div>}</Layout>
+<Layout active="royalty" title="ส่วนแบ่ง · จัดการร้านค้า" lang="th">{allowed ? <RoyaltyManager client:load lang="th"/> : <div class="max-w-3xl mx-auto px-6 py-32"><h1 class="font-serif text-4xl mb-6">จัดการร้านค้า</h1><p>{message}</p>{authStatus === 401 && <a class="btn mt-6" href="/th/login?returnTo=%2Fth%2Fadmin%2Froyalty">เข้าสู่ระบบ</a>}</div>}</Layout>

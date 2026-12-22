@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateRoyalty, validateRule, ROYALTY_RULE_DEFAULTS } from '../src/lib/royalty.ts';
+import { calculateRoyalty, validateRule, validatePayee, SHARE_RULE_DEFAULTS, DEFAULT_PAYEE_ID } from '../src/lib/royalty.ts';
 
-const rules = ROYALTY_RULE_DEFAULTS;
+const rules = SHARE_RULE_DEFAULTS;
 const shak = (lineTotalMinor: number, quantity = 1) => ({ productId: 'shakuhachi', quantity, lineTotalMinor });
 const mouth = (lineTotalMinor: number, quantity = 1) => ({ productId: 'shakuhachi-mouthpiece', quantity, lineTotalMinor });
 
@@ -35,10 +35,32 @@ test('baht order uses rate 1', () => {
   assert.equal(r.baseMinor, 900_000);
 });
 
-test('a line below its deduction keeps only the bonus and is flagged', () => {
+test('a line below its deduction keeps only the bonus', () => {
   const r = calculateRoyalty({ grossThbMinor: 100_000, feeThbMinor: 0, orderTotalMinor: 100_000, shippingMinor: 0, lines: [shak(100_000)], rules });
   assert.equal(r.totalMinor, 40_000);
+});
+
+test('a formula that comes out negative pays 0 and flags the line', () => {
+  const plain = [{ payeeId: DEFAULT_PAYEE_ID, productId: 'shakuhachi', active: true, formula: '(share - 1500 * qty) * 13 / 30' }];
+  const r = calculateRoyalty({ grossThbMinor: 100_000, feeThbMinor: 0, orderTotalMinor: 100_000, shippingMinor: 0, lines: [shak(100_000)], rules: plain });
+  assert.equal(r.totalMinor, 0);
   assert.deepEqual(r.lines[0].flags, ['negative_line']);
+});
+
+test('a formula that cannot be worked out (divides by zero or is invalid) pays 0 and flags the line', () => {
+  for (const formula of ['share / (qty - 1)', 'share +']) {
+    const bad = [{ payeeId: DEFAULT_PAYEE_ID, productId: 'shakuhachi', active: true, formula }];
+    const r = calculateRoyalty({ grossThbMinor: 100_000, feeThbMinor: 0, orderTotalMinor: 100_000, shippingMinor: 0, lines: [shak(100_000)], rules: bad });
+    assert.equal(r.totalMinor, 0, formula);
+    assert.deepEqual(r.lines[0].flags, ['formula_error'], formula);
+  }
+});
+
+test('fee, shipping and gross are available to a formula in baht', () => {
+  const custom = [{ payeeId: DEFAULT_PAYEE_ID, productId: 'shakuhachi', active: true, formula: 'base * 0.1 + fee + shipping + qty' }];
+  const r = calculateRoyalty({ grossThbMinor: 105_000, feeThbMinor: 3_000, orderTotalMinor: 3_000, shippingMinor: 500, lines: [shak(2_500)], rules: custom });
+  // base 845.00, fee 30.00, shipping 175.00, qty 1 -> 84.5 + 30 + 175 + 1
+  assert.equal(r.totalMinor, 29_050);
 });
 
 test('products without an active rule earn nothing and are not flagged', () => {
@@ -57,10 +79,20 @@ test('an order with no merchandise value earns nothing', () => {
 });
 
 test('validateRule accepts a good rule and rejects bad ones', () => {
-  const good = { productId: 'shakuhachi', active: true, deductionMinor: 150_000, numerator: 13, denominator: 30, bonusMinor: 40_000 };
+  const good = { payeeId: DEFAULT_PAYEE_ID, productId: 'shakuhachi', active: true, formula: 'max(0, (share - 1500 * qty) * 13 / 30) + 400 * qty' };
   assert.deepEqual(validateRule(good), good);
+  assert.deepEqual(validateRule({ ...good, formula: '  share * 0.1  ' }), { ...good, formula: 'share * 0.1' });
   for (const bad of [
-    { ...good, denominator: 0 }, { ...good, numerator: 31 }, { ...good, numerator: -1 }, { ...good, deductionMinor: -1 },
-    { ...good, bonusMinor: 1.5 }, { ...good, productId: 'Bad Slug' }, { ...good, active: 'yes' }, null, 'x',
-  ]) assert.equal(validateRule(bad), null);
+    { ...good, formula: '' }, { ...good, formula: 'share +' }, { ...good, formula: 'price * 2' }, { ...good, formula: 'share / 0' },
+    { ...good, formula: 'x'.repeat(301) }, { ...good, formula: 5 }, { ...good, payeeId: 'not-a-uuid' }, { ...good, payeeId: undefined },
+    { ...good, productId: 'Bad Slug' }, { ...good, active: 'yes' }, { ...good, extra: 1 }, null, 'x',
+  ]) assert.equal(validateRule(bad), null, JSON.stringify(bad));
+});
+
+test('validatePayee trims the name and only accepts a real uuid id', () => {
+  assert.deepEqual(validatePayee({ name: '  ภูรี ', active: true }), { name: 'ภูรี', active: true });
+  assert.deepEqual(validatePayee({ id: DEFAULT_PAYEE_ID, name: 'Mai', active: false }), { id: DEFAULT_PAYEE_ID, name: 'Mai', active: false });
+  for (const bad of [{ name: '', active: true }, { name: '   ', active: true }, { name: 'x'.repeat(81), active: true }, { name: 'a\nb', active: true },
+    { name: 'A', active: 'yes' }, { id: 'nope', name: 'A', active: true }, { name: 'A', active: true, extra: 1 }, null, 'x'])
+    assert.equal(validatePayee(bad), null, JSON.stringify(bad));
 });

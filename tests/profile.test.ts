@@ -18,7 +18,7 @@ test('PATCH updates only the signed-in customer profile', async () => {
   const response = await handlers.PATCH(new Request('https://site.test/api/profile', { method: 'PATCH', headers: { origin: 'https://site.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'New Name', phone: '+66111111111', shippingAddress: address, customerId: 'customer-2' }) }));
   assert.equal(response.status, 200);
   assert.equal(updatedId, 'customer-1');
-  assert.deepEqual(await response.json(), { customer: { id: 'customer-1', email: 'a@example.test', name: 'New Name', phone: '+66111111111', shippingAddress: address } });
+  assert.deepEqual(await response.json(), { customer: { id: 'customer-1', email: 'a@example.test', name: 'New Name', phone: '+66111111111', shippingAddress: address, consent: { termsAccepted: false, marketingOptIn: false } } });
   assert.match(response.headers.get('cache-control') ?? '', /private.*no-store/);
 });
 
@@ -87,9 +87,14 @@ test('the Astro API route wrapper passes its request to the profile handler', as
   assert.equal(received, request);
 });
 
+test('customer RPC rows carry the consent columns', () => {
+  const row = { id: 'cus-1', google_subject: 'g', email: 'a@example.test', name: 'A', phone: null, terms_version: '2026-12-22', terms_accepted_at: '2026-12-22T00:00:00Z', marketing_opt_in: true };
+  assert.deepEqual([resolveCustomerRecord(row).termsVersion, resolveCustomerRecord(row).termsAcceptedAt, resolveCustomerRecord(row).marketingOptIn], ['2026-12-22', '2026-12-22T00:00:00Z', true]);
+});
+
 test('customer RPC rows map Google identity and refreshed email to the public customer shape', () => {
   assert.deepEqual(resolveCustomerRecord({ id: 'cus-1', google_subject: 'google-123', email: 'new@example.test', name: 'Edited', phone: '+66123' }), {
-    id: 'cus-1', googleSubject: 'google-123', email: 'new@example.test', name: 'Edited', phone: '+66123', shippingAddress: null,
+    id: 'cus-1', googleSubject: 'google-123', email: 'new@example.test', name: 'Edited', phone: '+66123', shippingAddress: null, termsVersion: null, termsAcceptedAt: null, marketingOptIn: false,
   });
 });
 
@@ -100,7 +105,7 @@ test('profile update RPC rows retain the customer identity while returning edite
     assert.deepEqual(args, { p_customer_id: 'cus-1', p_name: 'New name', p_phone: '+66111', p_shipping_address: shippingAddress });
     return { id: 'cus-1', google_subject: 'google-123', email: 'current@example.test', name: 'New name', phone: '+66111', shipping_address: shippingAddress };
   });
-  assert.deepEqual(result, { id: 'cus-1', googleSubject: 'google-123', email: 'current@example.test', name: 'New name', phone: '+66111', shippingAddress });
+  assert.deepEqual(result, { id: 'cus-1', googleSubject: 'google-123', email: 'current@example.test', name: 'New name', phone: '+66111', shippingAddress, termsVersion: null, termsAcceptedAt: null, marketingOptIn: false });
 });
 
 test('customer resolution sends the Google subject and latest verified email to the RPC', async () => {
@@ -111,5 +116,5 @@ test('customer resolution sends the Google subject and latest verified email to 
     return { id: 'cus-1', google_subject: 'google-123', email: 'current@example.test', name: 'Edited name', phone: null };
   });
   assert.deepEqual(argsSeen, { p_google_subject: 'google-123', p_email: 'current@example.test', p_name: 'Edited name' });
-  assert.deepEqual(customer, { id: 'cus-1', googleSubject: 'google-123', email: 'current@example.test', name: 'Edited name', phone: null, shippingAddress: null });
+  assert.deepEqual(customer, { id: 'cus-1', googleSubject: 'google-123', email: 'current@example.test', name: 'Edited name', phone: null, shippingAddress: null, termsVersion: null, termsAcceptedAt: null, marketingOptIn: false });
 });

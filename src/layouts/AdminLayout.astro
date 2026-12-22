@@ -4,7 +4,7 @@ import '../styles/admin.css';
 interface Props {
   title: string;
   lang?: 'en' | 'th';
-  active: 'overview' | 'products' | 'shipping' | 'repair-guide' | 'royalty';
+  active: 'overview' | 'products' | 'shipping' | 'repair-guide' | 'royalty' | 'marketing';
 }
 const { title, lang = 'en', active } = Astro.props;
 const th = lang === 'th';
@@ -14,7 +14,8 @@ const items = [
   { key: 'products', path: '/products', label: th ? 'สินค้า' : 'Products', icon: 'm12 3 9 5-9 5-9-5 9-5z M3 8v9l9 5 9-5V8 M12 13v9 M7.5 5.5l9 5' },
   { key: 'shipping', path: '/shipping', label: th ? 'การจัดส่ง' : 'Shipping', icon: 'M1 3h14v13H1z M15 8h4l3 4v4h-7 M5.5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M18.5 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z' },
   { key: 'repair-guide', path: '/repair-guide', label: th ? 'คู่มือการซ่อม' : 'Repair guide', icon: 'M4 3h15a1 1 0 0 1 1 1v16H5a3 3 0 0 1 0-6h15 M4 3v14 M8 7h8 M8 11h5 M5 20H3' },
-  { key: 'royalty', path: '/royalty', label: th ? 'ค่าลิขสิทธิ์' : 'Royalty', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v10 M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4' },
+  { key: 'royalty', path: '/royalty', label: th ? 'ส่วนแบ่ง' : 'Revenue share', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v10 M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4' },
+  { key: 'marketing', path: '/marketing', label: th ? 'แคมเปญอีเมล' : 'Email campaigns', icon: 'M3 5h18v14H3z M3 7l9 6 9-6' },
 ];
 const suffix = items.find(item => item.key === active)?.path ?? '';
 ---

@@ -1,0 +1,53 @@
+// Wording for the consent page, the promotions switch on the profile page and the unsubscribe page.
+// Have the terms and privacy policy wording checked (by a lawyer if you can) before sending promotions.
+export const consentCopy = {
+  en: {
+    title: 'Before you continue', intro: 'Please confirm the terms below to use your account.',
+    agreePre: 'I have read and agree to the', termsLink: 'Terms of service', agreeMid: 'and the', privacyLink: 'Privacy policy', agreePost: '.',
+    required: 'Required', optional: 'Optional',
+    marketingLabel: 'Send me news and promotions by email', marketingHelp: 'Offers and updates from Design Music. You can turn this off at any time on your profile page or with the link in every email.',
+    continue: 'Continue', saving: 'Saving…', termsRequired: 'Please tick the box to accept the terms and continue.',
+    error: 'Something went wrong. Please try again.', stale: 'The terms were updated. Reload this page and try again.', loading: 'Loading…',
+    profileTitle: 'Email promotions', profileHelp: 'News and offers from Design Music. Order and appointment emails are not affected.',
+    profileOn: 'You will receive promotions by email.', profileOff: 'You will not receive promotions.', profileToggle: 'Send me news and promotions by email', profileSaved: 'Saved.',
+    unsubTitle: 'Unsubscribe from promotions', unsubIntro: 'Stop receiving news and promotions from Design Music by email. You will still get emails about your orders and appointments.',
+    unsubButton: 'Unsubscribe', unsubDone: 'You have been unsubscribed. You can turn promotions back on from your profile at any time.', unsubBusy: 'Please wait…', unsubInvalid: 'This link is not valid.', home: 'Back to the home page',
+  },
+  th: {
+    title: 'ก่อนดำเนินการต่อ', intro: 'โปรดยืนยันข้อตกลงด้านล่างเพื่อใช้งานบัญชีของคุณ',
+    agreePre: 'ฉันได้อ่านและยอมรับ', termsLink: 'ข้อกำหนดการใช้บริการ', agreeMid: 'และ', privacyLink: 'นโยบายความเป็นส่วนตัว', agreePost: '',
+    required: 'จำเป็น', optional: 'ไม่บังคับ',
+    marketingLabel: 'ส่งข่าวสารและโปรโมชันถึงฉันทางอีเมล', marketingHelp: 'ข้อเสนอและข่าวสารจาก Design Music คุณปิดรับได้ทุกเมื่อที่หน้าโปรไฟล์ หรือจากลิงก์ท้ายอีเมลทุกฉบับ',
+    continue: 'ดำเนินการต่อ', saving: 'กำลังบันทึก…', termsRequired: 'โปรดติ๊กยอมรับข้อกำหนดเพื่อดำเนินการต่อ',
+    error: 'เกิดข้อผิดพลาด โปรดลองอีกครั้ง', stale: 'ข้อกำหนดมีการอัปเดต โปรดโหลดหน้านี้ใหม่แล้วลองอีกครั้ง', loading: 'กำลังโหลด…',
+    profileTitle: 'อีเมลโปรโมชัน', profileHelp: 'ข่าวสารและข้อเสนอจาก Design Music อีเมลเกี่ยวกับคำสั่งซื้อและการนัดหมายไม่ได้รับผลกระทบ',
+    profileOn: 'คุณจะได้รับโปรโมชันทางอีเมล', profileOff: 'คุณจะไม่ได้รับโปรโมชัน', profileToggle: 'ส่งข่าวสารและโปรโมชันถึงฉันทางอีเมล', profileSaved: 'บันทึกแล้ว',
+    unsubTitle: 'ยกเลิกรับอีเมลโปรโมชัน', unsubIntro: 'หยุดรับข่าวสารและโปรโมชันจาก Design Music ทางอีเมล คุณยังจะได้รับอีเมลเกี่ยวกับคำสั่งซื้อและการนัดหมายตามปกติ',
+    unsubButton: 'ยกเลิกรับอีเมล', unsubDone: 'ยกเลิกรับอีเมลเรียบร้อยแล้ว คุณเปิดรับใหม่ได้ทุกเมื่อที่หน้าโปรไฟล์', unsubBusy: 'กรุณารอสักครู่…', unsubInvalid: 'ลิงก์นี้ใช้ไม่ได้', home: 'กลับหน้าแรก',
+  },
+  ja: {
+    title: '続行する前に', intro: 'アカウントをご利用いただくため、以下の内容をご確認ください。',
+    agreePre: '', termsLink: '利用規約', agreeMid: 'および', privacyLink: 'プライバシーポリシー', agreePost: 'を読み、同意します。',
+    required: '必須', optional: '任意',
+    marketingLabel: 'ニュースやキャンペーンをメールで受け取る', marketingHelp: 'Design Musicからのお得な情報やお知らせです。プロフィールページ、または各メールのリンクからいつでも停止できます。',
+    continue: '続行', saving: '保存中…', termsRequired: '続行するには、利用規約への同意にチェックを入れてください。',
+    error: 'エラーが発生しました。もう一度お試しください。', stale: '規約が更新されました。ページを再読み込みしてもう一度お試しください。', loading: '読み込み中…',
+    profileTitle: 'メールでのお知らせ', profileHelp: 'Design Musicからのニュースやキャンペーンです。注文や予約に関するメールには影響しません。',
+    profileOn: 'キャンペーンをメールで受け取ります。', profileOff: 'キャンペーンは受け取りません。', profileToggle: 'ニュースやキャンペーンをメールで受け取る', profileSaved: '保存しました。',
+    unsubTitle: 'キャンペーンメールの配信停止', unsubIntro: 'Design Musicからのニュースやキャンペーンのメールを停止します。ご注文や予約に関するメールは引き続きお送りします。',
+    unsubButton: '配信を停止する', unsubDone: '配信を停止しました。プロフィールからいつでも再開できます。', unsubBusy: 'お待ちください…', unsubInvalid: 'このリンクは無効です。', home: 'ホームに戻る',
+  },
+  'zh-CN': {
+    title: '继续之前', intro: '请确认以下条款，以便使用您的账户。',
+    agreePre: '我已阅读并同意', termsLink: '服务条款', agreeMid: '和', privacyLink: '隐私政策', agreePost: '。',
+    required: '必填', optional: '选填',
+    marketingLabel: '通过电子邮件向我发送资讯和优惠', marketingHelp: '来自 Design Music 的优惠与动态。您可随时在个人资料页或每封邮件中的链接关闭。',
+    continue: '继续', saving: '保存中…', termsRequired: '请勾选同意条款后继续。',
+    error: '出错了，请重试。', stale: '条款已更新，请刷新页面后重试。', loading: '加载中…',
+    profileTitle: '邮件优惠', profileHelp: '来自 Design Music 的资讯与优惠。订单和预约邮件不受影响。',
+    profileOn: '您将通过电子邮件收到优惠信息。', profileOff: '您不会收到优惠信息。', profileToggle: '通过电子邮件向我发送资讯和优惠', profileSaved: '已保存。',
+    unsubTitle: '退订优惠邮件', unsubIntro: '停止接收 Design Music 的资讯和优惠邮件。您仍会收到与订单和预约相关的邮件。',
+    unsubButton: '退订', unsubDone: '已退订。您可随时在个人资料页重新开启。', unsubBusy: '请稍候…', unsubInvalid: '此链接无效。', home: '返回首页',
+  },
+} as const;
+export type ConsentCopyKey = keyof (typeof consentCopy)['en'];

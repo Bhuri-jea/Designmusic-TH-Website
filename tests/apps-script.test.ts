@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { sendGoogleReport } from '../src/lib/server/outbox.ts';
 const id = '22222222-2222-4222-8222-222222222222';
 const payload = { reportSecret: 'secret', bookingId: id, startAt: '2026-10-13T03:00:00Z', endAt: '2026-10-13T04:00:00Z', timeZone: 'Asia/Bangkok', customer: { name: '=SUM(A1)', email: 'buyer@example.test', phone: '+123' }, instrument: 'alto', service: 'basic', notes: '  @malicious', status: 'confirmed', version: 1 };
 function fixture() {
@@ -153,4 +154,40 @@ test('Apps Script busy action returns merged busy intervals and ignores cancelle
  assert.deepEqual(result,{ok:true,busy:[['2026-12-16T09:00:00.000Z','2026-12-16T15:00:00.000Z']]});
  for(const patch of [{to:'2026-12-10T00:00:00Z'},{to:'2027-06-01T00:00:00Z'},{from:'bad'},{extra:1}])
   assert.equal(fixture().send({reportSecret:'secret',action:'busy',from:'2026-12-11T00:00:00Z',to:'2027-02-11T00:00:00Z',...patch}).ok,false);
+});
+
+// What the website really sends for a booking, captured from sendGoogleReport and replayed into the script.
+async function websiteBody(extra: Record<string, unknown>) {
+ let sent: unknown;
+ const env = (name: string) => ({ GOOGLE_SHEETS_WEBHOOK_URL: 'https://script.google.com/macros/s/abc/exec', GOOGLE_SHEETS_WEBHOOK_SECRET: 'secret' } as Record<string, string>)[name];
+ const customer = { name: 'Account', email: 'buyer@example.test', contactName: 'Booker', contactInformation: 'LINE: musician', contactPhone: '081-234-5678', accountEmail: 'buyer@example.test' };
+ await sendGoogleReport({ bookingId: id, startAt: payload.startAt, endAt: payload.endAt, notes: '', status: 'confirmed', version: 1, customer, ...extra }, env,
+  async (_url: unknown, init: any) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ ok: true, bookingId: id }), { headers: { 'content-type': 'application/json' } }); });
+ return sent;
+}
+const customService = (instrument: string, name: string) => ({ instrument, service: 'custom-9a7c4b2e-1b65-4755-a64c-23592fd3fcd1', customer: { name: 'Account', email: 'buyer@example.test', contactName: 'Booker', contactInformation: 'LINE: musician', contactPhone: '081-234-5678', accountEmail: 'buyer@example.test', repairServiceName: name } });
+
+test('Apps Script accepts a booking for an owner-created service on every instrument, including the clarinet', async () => {
+ for (const [instrument, name] of [['alto', 'Spring replacement'], ['bassoon', 'Cork replacement'], ['clarinet', 'Pad replacement'], ['other', 'ฟลุตเปลี่ยนนวม']]) {
+  const f = fixture();
+  assert.deepEqual(f.send(await websiteBody(customService(instrument, name))), { ok: true, bookingId: id }, instrument);
+  assert.equal(f.rows[1][7], instrument); assert.equal(f.rows[1][8], name);
+  assert.match(f.events.get(id.replaceAll('-', '')).summary, new RegExp(name));
+ }
+});
+
+test('Apps Script still accepts the built-in services and rejects other service or instrument values', async () => {
+ for (const service of ['basic', 'standard', 'overhaul', 'assessment']) assert.equal(fixture().send(await websiteBody({ instrument: 'alto', service })).ok, true, service);
+ const bad = (extra: Record<string, unknown>) => { const f = fixture(); return websiteBody(extra).then(body => { const result = f.send(body); assert.equal(f.rows.length, 0); return result.ok; }); };
+ assert.equal(await bad({ instrument: 'flute', service: 'basic' }), false);
+ assert.equal(await bad({ instrument: 'bassoon', service: 'basic' }), false);
+ for (const name of ['', '   ', 'x'.repeat(301), 'Bad\u0007name', 'Line\nbreak']) assert.equal(await bad(customService('clarinet', name)), false, JSON.stringify(name));
+ const f = fixture();
+ assert.equal(f.send({ ...payload, service: 42 }).ok, false); assert.equal(f.send({ ...payload, service: null }).ok, false);
+});
+
+test('Apps Script escapes a service name that starts like a spreadsheet formula', async () => {
+ const f = fixture();
+ assert.equal(f.send(await websiteBody(customService('clarinet', '=HYPERLINK("http://x")'))).ok, true);
+ assert.equal(f.rows[1][8], "'=HYPERLINK(\"http://x\")");
 });
