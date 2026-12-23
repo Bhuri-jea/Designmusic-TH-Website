@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from 'svelte';
   import { formatBaht, pickReadyIds, validateRule, type Payee, type ShareRule } from '../../lib/royalty';
   import { compileFormula, FORMULA_VARIABLES } from '../../lib/share-formula';
@@ -191,7 +192,7 @@
   <section class="space-y-4" aria-labelledby="people-title">
     <h2 id="people-title" class="font-serif text-2xl">{t('people')}</h2>
     <p class="text-neutral-400">{t('peopleHelp')}</p>
-    {#if loading && !payees.length}<p role="status">{t('loading')}</p>
+    {#if loading && !payees.length}<BrandLoader label={t('loading')} />
     {:else if failed}<p role="alert">{t('unavailable')}</p><button class="btn" onclick={() => load()}>{t('retry')}</button>
     {:else}
       <div class="flex flex-wrap gap-2" role="tablist" aria-label={t('people')}>
@@ -221,7 +222,7 @@
       <h2 id="unpaid-title" class="font-serif text-2xl">{t('unpaid')}: {current.name}</h2>
       <a class="btn" href={`/api/admin/royalty?payee=${encodeURIComponent(payeeId)}&format=csv`}>{t('csv')}</a>
     </div>
-    {#if loading}<p role="status">{t('loading')}</p>
+    {#if loading}<BrandLoader label={t('loading')} />
     {:else if !rows.length}<p>{t('empty')}</p>
     {:else}
       <div class="overflow-x-auto">

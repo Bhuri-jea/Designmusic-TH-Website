@@ -1,0 +1,7 @@
+---
+import PayBill from '../../../components/pages/PayBill.astro';
+export const prerender = false;
+const { lang, token = '' } = Astro.params;
+if (lang !== 'ja' && lang !== 'th' && lang !== 'zh-CN') return new Response(null, { status: 404 });
+---
+<PayBill lang={lang} token={token} />

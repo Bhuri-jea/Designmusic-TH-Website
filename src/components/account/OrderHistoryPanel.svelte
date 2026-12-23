@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import {WORKSHOP_MAP_URL} from '../../lib/workshop';
  import {orderDelivery} from '../../lib/order-delivery';
  import { onMount } from 'svelte';
@@ -40,7 +41,7 @@
  <h1 class="font-serif text-4xl mb-8">{accountText(lang, 'orders')}</h1>
  <AccountNav {lang} active="orders" />
  {#if failed}<div role="alert" class="alert">{t('flow.unavailable')} <button class="underline" onclick={()=>load()}>{t('flow.retry')}</button></div>
- {:else if orders === null}<p role="status">{t('flow.loading')}</p>
+ {:else if orders === null}<BrandLoader label={t('flow.loading')} />
  {:else if orders.length === 0}<p class="text-neutral-300">{accountText(lang, 'emptyOrders')}</p>
  {:else}<div class="space-y-4">{#each visibleOrders as order (order.id)}
   {@const totalQuantity = (order.items ?? []).reduce((sum, item) => sum + (Number.isSafeInteger(item.quantity) && (item.quantity ?? 0) > 0 ? item.quantity! : 0), 0)}
@@ -57,6 +58,7 @@
    {/if}
   </article>
  {/each}</div>
+ {#if loading}<p class="mt-6" role="status"><BrandLoader size="inline" label={t('flow.loading')} /></p>{/if}
  {#if pageSize===5&&total>5}<button class="btn btn-ghost mt-6" disabled={loading} onclick={()=>load(1,50)}>{accountText(lang,'seeMore')}</button>{:else if pageSize===50}<nav class="flex flex-wrap items-center gap-2 mt-6" aria-label={accountText(lang,'orders')+' '+paging[lang].page}><button class="btn btn-ghost" disabled={loading||page===1} onclick={()=>load(page-1)}>{paging[lang].previous}</button>{#each pageNumbers as n,i}{#if i&&n>pageNumbers[i-1]+1}<span aria-hidden="true">…</span>{/if}<button class="btn btn-ghost" disabled={loading} aria-current={n===page?'page':undefined} class:ring-1={n===page} onclick={()=>load(n)}>{n}</button>{/each}<button class="btn btn-ghost" disabled={loading||page===totalPages} onclick={()=>load(page+1)}>{paging[lang].next}</button><span class="text-sm text-neutral-300">{paging[lang].page} {page} / {totalPages}</span><button class="btn btn-ghost" disabled={loading} onclick={()=>load(1,5)}>{accountText(lang,'showLess')}</button></nav>{/if}{/if}
  <div class="mt-12"><ShippingQuotes {lang}/></div>
 </div>

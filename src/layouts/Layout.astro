@@ -1,4 +1,5 @@
 ---
+import PageLoader from '../components/ui/PageLoader.astro';
 import '../styles/global.css';
 import '../styles/scale-80.css';
 import '../styles/editorial.css';
@@ -49,6 +50,7 @@ const navbarSession = session ? { user: { name: session.user?.name ?? null, imag
     <Navbar lang={lang} currentPath={currentPath} session={navbarSession} client:load />
     <main id="main-content" class="flex-grow relative z-10 pt-20"><slot /></main>
     <Footer lang={lang} />
+    <PageLoader lang={lang} />
   </body>
 </html>
 

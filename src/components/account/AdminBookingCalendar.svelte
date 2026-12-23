@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import { onMount } from 'svelte';
  import { bookingDayHours } from '../../lib/booking';
  type Locale='en'|'th';
@@ -72,7 +73,8 @@
  {#if data?.source==='unavailable'}<div class="notice" role="alert">{t('syncFailed')}</div>{/if}
  {#if cancelMessage}<p role="status" class="feedback">{cancelMessage}</p>{/if}
  {#if loadError}<div class="notice" role="alert">{setupRequired?t('setupRequired'):t('loadError')} <button class="text-link" onclick={()=>loadCalendar()}>{t('retry')}</button></div>
- {:else if data}
+ {:else if !data}<BrandLoader label={t('loading')} />
+ {:else}
  <section class="weekly-default" aria-labelledby="weekly-default-title">
   <h3 id="weekly-default-title">{w('title')}</h3><p>{w('description')}</p>
   <div class="weekly-table"><table><thead><tr><th>{w('day')}</th><th>{w('open')}</th><th>{w('from')}</th><th>{w('to')}</th></tr></thead><tbody>

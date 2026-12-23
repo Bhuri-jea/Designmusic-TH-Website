@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from "svelte";
   import { ui } from "../../i18n/ui";
   import type { Locale } from "../../lib/catalog";
@@ -453,6 +454,7 @@
       </a>{/if}
   </header>
   <div class="repair-guide-card repair-guide-overview">
+    {#if !loaded && !loadFailed}<BrandLoader label={say("Loading…", "กำลังโหลด…")} />{/if}
     <div class="repair-guide-overview-head">
       <div>
         <h2>{say("All repair services", "รายการซ่อมทั้งหมด")}</h2>
@@ -462,7 +464,7 @@
                 `${entries.length} services · ${hiddenCount} hidden from customers`,
                 `${entries.length} รายการ · ซ่อนจากลูกค้า ${hiddenCount} รายการ`,
               )
-            : say("Loading…", "กำลังโหลด…")}
+            : ""}
         </p>
       </div>
       <label class="repair-guide-filter" for="repair-guide-filter">
@@ -801,7 +803,7 @@
         class:repair-guide-error={statusKind === "error"}
         class:repair-guide-success={statusKind === "success"}
       >
-        {busy && !status ? say("Loading…", "กำลังโหลด…") : status}
+        {status}
       </p>
       {#if conflict}<button
           type="button"

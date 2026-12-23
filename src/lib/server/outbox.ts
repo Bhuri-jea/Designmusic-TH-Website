@@ -1,4 +1,6 @@
 import { TERMS_VERSION } from '../consent.ts';
+import { designSlugs, productCards, validateDesign, type ProductCard } from '../email-design.ts';
+import type { Locale } from '../catalog.ts';
 import { getEnv } from './env.ts';
 import { rpc, SupabaseRequestError } from './supabase.ts';
 import { HttpError, jsonResponse, errorResponse } from './http.ts';
@@ -7,8 +9,18 @@ import { reconcilePayments } from './reconciliation.ts';
 import { reconcileRefunds } from './refunds.ts';
 type Env = (name: string) => string | undefined;
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
-export type OutboxDependencies = { env: Env; fetch: Fetch; rpc: <T>(name: string, args: Record<string, unknown>) => Promise<T>; elapsedNow: () => number };
-export const outboxDependencies: OutboxDependencies = { env: getEnv, fetch: (input, init) => fetch(input, init), rpc, elapsedNow: () => performance.now() };
+export type OutboxDependencies = { env: Env; fetch: Fetch; rpc: <T>(name: string, args: Record<string, unknown>) => Promise<T>; elapsedNow: () => number; products?: (locale: Locale) => Promise<ProductCard[]> };
+// Product names and prices are read when the email leaves, so a scheduled campaign never shows an old price.
+export async function campaignProducts(design: unknown, locale: unknown, load: (locale: Locale) => Promise<ProductCard[]>): Promise<ProductCard[]> {
+ const clean = design == null ? null : validateDesign(design);
+ if (!clean || !designSlugs(clean).length) return [];
+ return load((['en', 'th', 'ja', 'zh-CN'].includes(String(locale)) ? locale : 'en') as Locale);
+}
+export async function loadProductCards(locale: Locale): Promise<ProductCard[]> {
+ const { publishedCatalog } = await import('./catalog-public.ts');
+ return productCards(await publishedCatalog(locale), locale);
+}
+export const outboxDependencies: OutboxDependencies = { env: getEnv, fetch: (input, init) => fetch(input, init), rpc, elapsedNow: () => performance.now(), products: loadProductCards };
 type Job = { id: number; topic: string; dedupe_key: string; payload: Record<string, unknown>; attempts: number };
 export type OutboxOptions = { maxBatch?: number; budgetMs?: number };
 const clamp = (value: number | undefined, max: number) => Number.isFinite(value) ? Math.max(1, Math.min(max, Math.floor(value!))) : max;
@@ -149,12 +161,13 @@ async function sendEmail(job: Job, deps: OutboxDependencies, timeoutMs: number) 
  }
  const key = deps.env('RESEND_API_KEY');
  if (!key) throw new HttpError(503, 'transport_configuration_unavailable');
- const message = notification(job.topic, job.payload, deps.env);
  if (job.topic === 'marketing_email' && job.payload.test !== true) {
   // The member may have unsubscribed (or the campaign been canceled) after it was queued.
   const allowed = await bounded(() => deps.rpc<boolean>('marketing_token_opted_in', { p_token: job.payload.unsubscribeToken, p_campaign: job.payload.campaignId, p_terms_version: TERMS_VERSION }), timeoutMs);
   if (allowed !== true) return;
  }
+ const products = job.topic === 'marketing_email' ? await bounded(() => campaignProducts(job.payload.design, job.payload.locale, deps.products ?? loadProductCards), timeoutMs) : undefined;
+ const message = notification(job.topic, products ? { ...job.payload, products } : job.payload, deps.env);
  await bounded(async signal => {
   const response = await deps.fetch('https://api.resend.com/emails', {
    method: 'POST', redirect: 'manual', credentials: 'omit', signal,
@@ -200,7 +213,9 @@ export async function dispatchOutbox(deps = outboxDependencies, options: OutboxO
 export async function runScheduler(request: Request, deps = outboxDependencies, reconcile: () => Promise<unknown> = async () => {
  const payments=await reconcilePayments();let refunds:unknown;
  try{refunds=await reconcileRefunds();}catch{refunds={errors:1};}
- return {...payments,errors:payments.errors+(typeof refunds==='object'&&refunds!==null&&'errors' in refunds?Number(refunds.errors)||0:0),refunds};
+ let repairBills:unknown;
+ try{const {reconcileRepairBills}=await import('./repair-bills.ts');repairBills=await reconcileRepairBills();}catch{repairBills={errors:1};}
+ return {...payments,repairBills,errors:payments.errors+(typeof refunds==='object'&&refunds!==null&&'errors' in refunds?Number(refunds.errors)||0:0),refunds};
 }) {
  try {
   if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed');

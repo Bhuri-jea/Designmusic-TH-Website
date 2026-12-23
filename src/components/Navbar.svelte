@@ -1,4 +1,9 @@
 <script lang="ts">
+ import BrandLoader from './ui/BrandLoader.svelte';
+  import CartDiscount from './ui/CartDiscount.svelte';
+  import { discount } from '../store/discount.svelte';
+  import { discountCopy, discountText } from '../i18n/discount';
+  import { announcePageLoading } from '../lib/page-loader';
   import { ShoppingCart, Menu, X, Globe, User } from 'lucide-svelte';
   import { cart } from '../store/cart.svelte';
   import { ui, defaultLang } from '../i18n/ui';
@@ -49,6 +54,7 @@
   function variantLabel(value:string){const token=value==='twoColor'?'product.endplug.twocolor':value==='plain'?'product.endplug.plain':'product.endplug.custom';return ui[lang]?.[token]||ui.en[token];}
   onMount(()=>{
     cart.init(lang as Locale);
+    discount.init();
     void loadCatalogPricing(lang as Locale);
     void initializeShipping();
     void fetch(`/api/catalog?locale=${encodeURIComponent(lang)}`,{cache:'no-store'}).then(response=>response.ok?response.json():Promise.reject()).then(data=>{if(Array.isArray(data.products))catalogProducts=data.products.map((p:any)=>({slug:p.slug,name:p.name,badge:p.badge,thumbnail:p.thumbnail,heroImage:p.thumbnail,galleryImages:p.images?.map((x:any)=>x.url)??[],shortDesc:p.shortDescription,category:p.collectionSlug}));}).catch(()=>{});
@@ -98,13 +104,18 @@
     checkoutStatus='';signInRequired=false;
     isCheckingOut = true;
     try {
+      if(discount.checking)return;
       if(!shippingQuote||shippingStatus)throw new CheckoutError(shippingStatus||'shipping_unavailable');
-      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
+      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(discount.result?{discount:{code:discount.result.code,percent:discount.result.percent,amountOff:discount.result.amountOff}}:{}),...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
+      announcePageLoading();
       window.location.assign(url);
     } catch (err) {
       const code=err instanceof CheckoutError?err.code:err instanceof Error?err.message:'';
       signInRequired=code==='sign_in_required';
+      // The code stopped working between the cart and the payment: show the true price before trying again.
+      if(code.startsWith('discount_'))void discount.refresh(cart.items,lang as Locale);
       checkoutStatus=signInRequired?t('flow.signInRequired'):
+        code in discountCopy.en?discountText(lang as Locale,code as 'discount_changed'):
         code==='shipping_address_required'?t('cart.shippingAddressNeeded'):code==='shipping_address_country_mismatch'?t('cart.shippingAddressMismatch'):
         code==='storage_unavailable'||code==='storage_limit'?t('flow.storage'):
         code==='attempt_limit'?t('flow.attemptLimit'):
@@ -254,6 +265,7 @@
   </dialog>
 {/if}
 
+{#if discount.justSaved}<div class="discount-note" role="status"><span>{discountText(lang as Locale,'saved',{code:discount.justSaved})}</span><button type="button" aria-label={t('flow.close')} onclick={()=>discount.justSaved=''}><X class="h-5 w-5" /></button></div>{/if}
 {#if cart.isOpen}
   <dialog bind:this={cartDialog} oncancel={(event)=>{event.preventDefault();closeCart();}} aria-labelledby="cart-title" class="fixed top-0 right-0 m-0 ml-auto max-h-none w-full sm:w-[400px] h-full bg-neutral-950 border-l border-white/10 z-[70] flex flex-col shadow-2xl">
     <div class="p-6 border-b border-white/10 flex justify-between items-center bg-black/50">
@@ -301,7 +313,7 @@
           {#if shippingCountry==='TH'&&pickupEnabled}<label class="flex items-center gap-3 text-sm text-neutral-200"><input type="checkbox" class="checkbox checkbox-sm" bind:checked={pickupSelected}/>{t('cart.pickup')}</label>{/if}
           {#if shippingCountry==='TH'&&pickupSelected}<WorkshopLocation lang={lang as Locale}/>{/if}
           {#if international}
-            {#if !profileLoaded}<p class="text-sm text-neutral-300" role="status">{t('cart.profileLoading')}</p>
+            {#if !profileLoaded}<BrandLoader label={t('cart.profileLoading')} />
             {:else if profileLoginRequired}<p class="text-sm text-amber-200" role="alert">{t('cart.shippingQuoteLogin')} <a class="underline" href={profileLink()}>{t('flow.login')}</a></p>
             {:else if profileError}<p class="text-sm text-amber-200" role="alert">{t('cart.profileUnavailable')} <button class="underline" onclick={loadProfile}>{t('flow.retry')}</button></p>
             {:else}<fieldset disabled={savingAddress} class="address-form min-w-0 space-y-3 border-t border-white/10 pt-4">
@@ -322,6 +334,8 @@
           {:else if quoting}<p class="text-sm text-neutral-300" role="status">{t('cart.calculatingShipping')}</p>
           {:else if international}<p class="text-sm text-neutral-300" role="status">{t('cart.shippingAddressNeeded')}</p>{/if}
         </div>
+        {#if shippingStatus==='shipping_contact_required'}{#if discount.code}<p class="text-sm text-neutral-300">{discountText(lang as Locale,'quote')}</p>{/if}
+        {:else}<CartDiscount lang={lang as Locale} disabled={isCheckingOut} />{/if}
       {/if}
     </div>
 
@@ -341,9 +355,9 @@
       <div class="p-6 border-t border-white/10 bg-black/50">
         <div class="flex justify-between items-center mb-6 text-xl">
           <span class="font-light tracking-widest uppercase text-neutral-400">{t('cart.total')}</span>
-          <span class="font-serif text-white">{formatPrice(shippingQuote?.total??cart.total,lang as Locale)}</span>
+          <span class="font-serif text-white">{formatPrice((shippingQuote?.total??cart.total)-(shippingStatus==='shipping_contact_required'?0:discount.result?.amountOff??0),lang as Locale)}</span>
         </div>
-        {#if shippingStatus!=='shipping_contact_required'}<button class="btn btn-primary w-full disabled:opacity-50 tracking-widest uppercase text-sm font-medium py-4" onclick={handleCheckout} disabled={isCheckingOut || !cart.storageAvailable || !shippingQuote || !!shippingStatus || (international&&(!savedAddressMatches||addressDirty))}>
+        {#if shippingStatus!=='shipping_contact_required'}<button class="btn btn-primary w-full disabled:opacity-50 tracking-widest uppercase text-sm font-medium py-4" onclick={handleCheckout} disabled={isCheckingOut || discount.checking || !cart.storageAvailable || !shippingQuote || !!shippingStatus || (international&&(!savedAddressMatches||addressDirty))}>
           {#if isCheckingOut}
             {t('cart.processing')}
           {:else}
@@ -354,4 +368,4 @@
     {/if}
   </dialog>
 {/if}
-<style>.address-save{background:#c2aa6a;color:#171a1b;border:1px solid #c2aa6a}.address-save:disabled{opacity:1;background:#66604e;color:#fff;border-color:#8b8269}dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}@media(prefers-reduced-motion:reduce){:global(*){transition-duration:0ms!important;animation-duration:0ms!important}}</style>
+<style>.discount-note{position:fixed;z-index:60;right:16px;bottom:16px;left:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:460px;margin-left:auto;padding:12px 16px;border-radius:12px;background:#d8ba78;color:#171a1b;box-shadow:0 8px 28px #0006}.discount-note button{display:grid;place-items:center;min-width:44px;min-height:44px}.address-save{background:#c2aa6a;color:#171a1b;border:1px solid #c2aa6a}.address-save:disabled{opacity:1;background:#66604e;color:#fff;border-color:#8b8269}dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}@media(prefers-reduced-motion:reduce){:global(*){transition-duration:0ms!important;animation-duration:0ms!important}}</style>

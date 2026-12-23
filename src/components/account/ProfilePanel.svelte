@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import { onMount } from 'svelte';
  import { signOut } from 'auth-astro/client';
  import { ui } from '../../i18n/ui';
@@ -112,7 +113,7 @@
    <label class="flex items-center gap-3"><input class="h-5 w-5" type="checkbox" checked={marketing} disabled={marketingBusy} onchange={(e) => setMarketing(e.currentTarget.checked)} />{cc.profileToggle}</label>
    <p role="status" class="text-sm text-neutral-200">{marketingStatus || (marketing ? cc.profileOn : cc.profileOff)}</p>
   </fieldset>
- {:else if !status}<p role="status">{t('flow.loading')}</p>{:else}<p role="alert">{status}</p><button class="btn" onclick={loadProfile}>{t('flow.retry')}</button>{/if}
+ {:else if !status}<BrandLoader label={t('flow.loading')} />{:else}<p role="alert">{status}</p><button class="btn" onclick={loadProfile}>{t('flow.retry')}</button>{/if}
  </div>
 </div>
 

@@ -1,0 +1,5 @@
+---
+import PayBill from '../../components/pages/PayBill.astro';
+export const prerender = false;
+---
+<PayBill token={Astro.params.token ?? ''} />

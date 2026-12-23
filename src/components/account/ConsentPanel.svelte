@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
   import { onMount } from 'svelte';
   import { consentCopy } from '../../i18n/consent';
   import { TERMS_VERSION, type ConsentLocale } from '../../lib/consent';
@@ -38,7 +39,7 @@
 <div class="w-full bg-neutral-900/60 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl p-10 md:p-14 text-left">
   <h1 class="font-serif text-4xl mb-4 text-center">{copy.title}</h1>
   {#if !ready}
-    <p class="text-center text-neutral-300" role="status">{copy.loading}</p>
+    <BrandLoader label={copy.loading} />
   {:else}
     <p class="text-neutral-400 font-light mb-8 text-center">{copy.intro}</p>
     <form class="space-y-6" onsubmit={submit}>

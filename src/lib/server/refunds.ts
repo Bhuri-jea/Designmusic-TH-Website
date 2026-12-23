@@ -115,6 +115,8 @@ export async function syncRefundEvent(event:Stripe.Event,deps=refundDependencies
  if(!pi)throw new HttpError(400,'refund_mismatch');
  let rows=await deps.select<{id:string}>('orders',{payment_intent_id:`eq.${pi}`,limit:'1'});
  if(!rows.length){
+  const {syncBillRefund}=await import('./repair-bills.ts');
+  if(await syncBillRefund(pi,stripe,deps))return;
   const sessions=await stripe.checkout.sessions.list({payment_intent:pi,limit:2});
   const candidates=sessions.data.filter(session=>uuid(session.metadata?.order_id));
   if(candidates.length!==1)return; // A payment outside this storefront is not an order.

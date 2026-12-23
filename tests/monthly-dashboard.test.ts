@@ -75,3 +75,20 @@ test('monthly report enforces admin before aggregating and rejects malformed mon
   assert.equal(calls,1);
   assert.equal(success.headers.get('cache-control'),'private, no-store');
 });
+
+const repairRow = (currency: string, gross: number, refund = 0) => ({ currency, paidBills: 1, refundedBills: refund ? 1 : 0, needsReview: 0, grossMinor: gross, refundMinor: refund, netMinor: gross - refund });
+const withRepair = async (repair: () => Promise<unknown>, exchangeRates = async () => rates) => (await createMonthlyDashboardHandler({ authorize: async () => {}, now: () => reportNow, summary: async () => [reportRow('thb', 10000)], repair, exchangeRates })(new Request('https://shop.test/api/admin/monthly-dashboard'))).json();
+test('repair income is its own section and never changes product sales', async () => {
+ const data = await withRepair(async () => [repairRow('thb', 250000, 50000), repairRow('usd', 1000), repairRow('jpy', 400)]);
+ assert.deepEqual(data.repair.bahtSummary.totals, { grossTHB: 2950, refundTHB: 500, netTHB: 2450 });
+ assert.equal(data.repair.summary.length, 3);
+ assert.equal(data.bahtSummary.totals.merchandiseNetTHB, 100);
+});
+test('product sales still show when repair income cannot be read, and foreign repair totals wait for a rate', async () => {
+ const broken = await withRepair(async () => { throw Error('no such function'); });
+ assert.equal(broken.repair, null);
+ assert.equal(broken.bahtSummary.status, 'available');
+ const offline = await withRepair(async () => [repairRow('usd', 1000)], async () => { throw Error('offline'); });
+ assert.equal(offline.repair.bahtSummary.status, 'unavailable');
+ assert.equal(offline.repair.bahtSummary.totals, null);
+});

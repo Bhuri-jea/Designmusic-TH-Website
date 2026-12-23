@@ -821,3 +821,49 @@ test('paid recovery preserves charge time for accounting and labels missing char
   if(hasCharge){assert.equal(time.args.p_paid_at,'2026-09-30T16:59:59.000Z');assert.ok(f.calls.some(c=>c.name==='link_order_payment'));}
  }
 });
+
+test('a discount code lowers the line prices, the order total and the Stripe amount together', async () => {
+    const f = fixture();
+    const original = f.deps.rpc;
+    let reserved: any = null;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => {
+        if (name === 'check_discount_code') return { state: args.p_code === 'SAVE10' ? 'ok' : 'expired', code: 'SAVE10', percent: 10, productSlugs: null } as T;
+        if (name === 'reserve_discounted_order') { reserved = args; return original<T>('reserve_order', args); }
+        return original<T>(name, args);
+    };
+    const order = await checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'save10' }, f.deps).catch(error => error);
+    assert.equal(reserved.p_code, 'SAVE10');
+    assert.equal(reserved.p_percent, 10);
+    assert.equal(reserved.p_lines[0].unitAmount, 1350);
+    assert.equal(reserved.p_amount_total, 2700);
+    assert.equal(reserved.p_checkout_parameters.discountAmount, 300);
+    const params = f.creates[0] as any;
+    if (params) assert.equal((params.params ?? params).line_items?.[0].price_data.unit_amount, 1350);
+    else assert.fail(String(order));
+});
+test('checkout refuses an expired code instead of charging the full price', async () => {
+    const f = fixture();
+    const original = f.deps.rpc;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => name === 'check_discount_code' ? { state: 'expired' } as T : original<T>(name, args);
+    await assert.rejects(checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'OLD10' }, f.deps), (error: any) => error.code === 'discount_expired');
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => { if (name === 'check_discount_code') return { state: 'ok', code: 'OLD10', percent: 10, productSlugs: null } as T; if (name === 'reserve_discounted_order') throw new SupabaseRequestError(502, 'DC001'); return original<T>(name, args); };
+    await assert.rejects(checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'OLD10' }, f.deps), (error: any) => error.code === 'discount_changed');
+    assert.equal(f.creates.length, 0);
+});
+
+test('checkout stops the saving at the maximum and still balances', async () => {
+    const f = fixture();
+    const original = f.deps.rpc;
+    let reserved: any = null;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => {
+        if (name === 'check_discount_code') return { state: 'ok', code: 'BIG50', percent: 50, productSlugs: null, maxOffBaht: 100 } as T;
+        if (name === 'reserve_discounted_order') { reserved = args; return original<T>('reserve_order', args); }
+        return original<T>(name, args);
+    };
+    const thai = { ...body, locale: 'th', discountCode: 'BIG50' };
+    f.deps.shippingQuote = async (_i, _l, country, method) => ({ currency: 'thb', amount: 5000, weightGrams: 20, method: method as 'ems_local', country: country as string, subtotal: 104000, total: 109000, fxMarginApplied: false });
+    await checkout(new Request('https://shop.example.test'), thai, f.deps).catch(() => {});
+    assert.equal(reserved.p_lines[0].unitAmount, 47000);
+    assert.equal(reserved.p_amount_total, 99000);
+    assert.equal(reserved.p_checkout_parameters.discountAmount, 10000);
+});

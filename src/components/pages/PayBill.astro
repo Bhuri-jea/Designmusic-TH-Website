@@ -1,0 +1,14 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PayRepairBill from '../account/PayRepairBill.svelte';
+import { billCopy } from '../../i18n/repair-bill';
+interface Props { lang?: 'en' | 'ja' | 'th' | 'zh-CN'; token: string }
+const { lang = 'en', token } = Astro.props;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+// The address is the key to the bill, so it is never passed on to other sites.
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+---
+<Layout title={billCopy[lang].title} lang={lang} noindex>
+  <div class="px-4 py-16 md:py-24"><PayRepairBill lang={lang} token={token} client:load /></div>
+  <style is:global>@media print { .site-header, footer { display: none !important; } body { background: #fff !important; } }</style>
+</Layout>

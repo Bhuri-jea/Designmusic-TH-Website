@@ -1,4 +1,5 @@
 <script lang="ts">
+ import BrandLoader from '../ui/BrandLoader.svelte';
  import {onMount} from 'svelte';
  import {ArrowUp,ArrowDown} from 'lucide-svelte';
  let {lang='en',onSaved}=$props<{lang?:'en'|'th';onSaved?:()=>Promise<void>}>();
@@ -27,7 +28,7 @@
 <details class="product-order" ontoggle={event=>{if(event.currentTarget.open&&!loaded)void load();}}>
  <summary>{say('Arrange product order','จัดลำดับสินค้า')}</summary>
  <p class="order-help">{say('Move published products up or down, then save. This order is used on the product list and category views in every language. Newly published products appear at the end.','เลื่อนสินค้าที่เผยแพร่ขึ้นหรือลงแล้วกดบันทึก ลำดับนี้ใช้กับหน้ารายการสินค้าและหมวดหมู่ทุกภาษา สินค้าที่เผยแพร่ใหม่จะแสดงท้ายรายการ')}</p>
- {#if loading}<p role="status">{say('Loading…','กำลังโหลด…')}</p>{/if}
+ {#if loading}<BrandLoader label={say('Loading…','กำลังโหลด…')} />{/if}
  <ol aria-label={say('Published product order','ลำดับสินค้าที่เผยแพร่')}>
   {#each products as product,index (product.id)}<li><span class="order-number">{index+1}</span><span class="order-name">{name(product)}</span><div class="order-buttons">
    <button type="button" class="btn" disabled={index===0||loading||saving} aria-label={`${say('Move up:','เลื่อนขึ้น:')} ${name(product)}`} onclick={()=>move(index,-1)}><ArrowUp size={18} aria-hidden="true"/></button>
