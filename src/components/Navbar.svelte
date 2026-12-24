@@ -2,6 +2,8 @@
  import BrandLoader from './ui/BrandLoader.svelte';
   import CartDiscount from './ui/CartDiscount.svelte';
   import { discount } from '../store/discount.svelte';
+  import { labelContactCopy } from '../i18n/label-contact';
+  import { labelContact, validLabelPhone } from '../lib/label-contact';
   import { discountCopy, discountText } from '../i18n/discount';
   import { announcePageLoading } from '../lib/page-loader';
   import { ShoppingCart, Menu, X, Globe, User } from 'lucide-svelte';
@@ -43,6 +45,20 @@
   let shippingMethod=$derived<DeliveryService>(shippingCountry==='TH'&&pickupSelected?'pickup':selectedService);
   let international=$derived(!!shippingCountry&&shippingCountry!=='TH');
   let savedAddressMatches=$derived(!!profileCustomer?.name?.trim()&&!!profileCustomer?.shippingAddress&&profileCustomer.shippingAddress.country===shippingCountry&&!!profileCustomer.shippingAddress.line1?.trim()&&!!profileCustomer.shippingAddress.city?.trim()&&!!profileCustomer.shippingAddress.postal_code?.trim());
+  // For the parcel label: a phone number for every delivery, and an email only outside Thailand.
+  const CONTACT_KEY='designmusic.label-contact';
+  let contactPhone=$state(''),contactEmail=$state(''),contactError=$state('');
+  let contactWords=$derived(labelContactCopy[lang as Locale]);
+  // Kept for this tab only, so signing in during checkout does not lose what was typed.
+  function keepContact(){contactError='';try{sessionStorage.setItem(CONTACT_KEY,JSON.stringify({phone:contactPhone,email:contactEmail}));}catch{}}
+  function readContact(){
+    if(shippingMethod==='pickup')return {ok:true as const,value:undefined};
+    const typed=shippingCountry==='TH'?{phone:contactPhone.trim()}:{phone:contactPhone.trim(),email:contactEmail.trim()};
+    if(labelContact(typed,profileCustomer?.email||'account@designmusic-th.com',shippingCountry))return {ok:true as const,value:typed};
+    contactError=validLabelPhone(contactPhone)?contactWords.wrongEmail:contactWords.missing;
+    document.getElementById(validLabelPhone(contactPhone)?'label-email':'label-phone')?.focus();
+    return {ok:false as const,value:undefined};
+  }
   let canSaveRecipient=$derived(!!recipientName.trim()&&!!address.line1.trim()&&!!address.city.trim()&&!!address.postal_code.trim()&&!profileLoginRequired&&!profileError);
   function countryLabel(code:string){return new Intl.DisplayNames([lang as Locale],{type:'region'}).of(code)??code;}
   let signInRequired=$state(false);
@@ -55,7 +71,8 @@
   onMount(()=>{
     cart.init(lang as Locale);
     discount.init();
-    void loadCatalogPricing(lang as Locale);
+    void loadCatalogPricing(lang as Locale)?.then(()=>cart.followRenames());
+    try{const kept=JSON.parse(sessionStorage.getItem(CONTACT_KEY)??'null');if(kept){contactPhone=String(kept.phone??'').slice(0,30);contactEmail=String(kept.email??'').slice(0,320);}}catch{}
     void initializeShipping();
     void fetch(`/api/catalog?locale=${encodeURIComponent(lang)}`,{cache:'no-store'}).then(response=>response.ok?response.json():Promise.reject()).then(data=>{if(Array.isArray(data.products))catalogProducts=data.products.map((p:any)=>({slug:p.slug,name:p.name,badge:p.badge,thumbnail:p.thumbnail,heroImage:p.thumbnail,galleryImages:p.images?.map((x:any)=>x.url)??[],shortDesc:p.shortDescription,category:p.collectionSlug}));}).catch(()=>{});
     const onKeydown=(event:KeyboardEvent)=>{if(event.key==='Escape' && isLangOpen){isLangOpen=false;languageTrigger?.focus();}};
@@ -73,7 +90,7 @@
     profileError=false;profileLoginRequired=response.status===401;
     if(response.status===401){profileCustomer=null;profileLoaded=true;resolveInitialCountry();return;}
     if(!response.ok){profileError=true;profileLoaded=true;resolveInitialCountry();return;}
-    try{const result=await response.json();profileCustomer=result.customer??null;if(!addressDirty){recipientName=profileCustomer?.name??'';address={...emptyAddress(),...(profileCustomer?.shippingAddress??{})};}profileLoaded=true;resolveInitialCountry();}catch{profileError=true;profileLoaded=true;resolveInitialCountry();}
+    try{const result=await response.json();profileCustomer=result.customer??null;contactPhone||=profileCustomer?.phone??'';contactEmail||=profileCustomer?.email??'';if(!addressDirty){recipientName=profileCustomer?.name??'';address={...emptyAddress(),...(profileCustomer?.shippingAddress??{})};}profileLoaded=true;resolveInitialCountry();}catch{profileError=true;profileLoaded=true;resolveInitialCountry();}
   }
   async function loadProfile(){try{const response=await fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(15000)});await applyProfileResponse(response);}catch{profileError=true;profileLoaded=true;}}
   function resolveInitialCountry(){if(!configLoaded||!profileLoaded||countryInitialized&&shippingCountries.includes(shippingCountry))return;const saved=profileCustomer?.shippingAddress?.country;shippingCountry=shippingCountries.includes('TH')?'TH':shippingCountries.includes(saved)?saved:shippingCountries[0]??'';selectedService=shippingCountry==='TH'?'ems_local':'epacket';countryInitialized=true;}
@@ -105,8 +122,10 @@
     isCheckingOut = true;
     try {
       if(discount.checking)return;
+      const contact=readContact();
+      if(!contact.ok)return;
       if(!shippingQuote||shippingStatus)throw new CheckoutError(shippingStatus||'shipping_unavailable');
-      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(discount.result?{discount:{code:discount.result.code,percent:discount.result.percent,amountOff:discount.result.amountOff}}:{}),...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
+      const url=await runCheckout(cart,lang as Locale,{country:shippingCountry,method:shippingMethod,amount:shippingQuote.amount,...(contact.value?{contact:contact.value}:{}),...(discount.result?{discount:{code:discount.result.code,percent:discount.result.percent,amountOff:discount.result.amountOff}}:{}),...(international?{address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}}:{})});
       announcePageLoading();
       window.location.assign(url);
     } catch (err) {
@@ -116,6 +135,7 @@
       if(code.startsWith('discount_'))void discount.refresh(cart.items,lang as Locale);
       checkoutStatus=signInRequired?t('flow.signInRequired'):
         code in discountCopy.en?discountText(lang as Locale,code as 'discount_changed'):
+        code==='invalid_label_contact'?contactWords.missing:
         code==='shipping_address_required'?t('cart.shippingAddressNeeded'):code==='shipping_address_country_mismatch'?t('cart.shippingAddressMismatch'):
         code==='storage_unavailable'||code==='storage_limit'?t('flow.storage'):
         code==='attempt_limit'?t('flow.attemptLimit'):
@@ -129,12 +149,14 @@
 
   async function requestShippingQuote(){
     if(isRequestingQuote)return;
+    const contact=readContact();
+    if(!contact.ok)return;
     isRequestingQuote=true;quoteRequestState='';acceptedQuoteId='';
     try{
       if(profileLoginRequired){quoteRequestState='login';return;}
       if(addressRequiredForCountry()){quoteRequestState=profileCustomer?.shippingAddress?.country&&profileCustomer.shippingAddress.country!==shippingCountry?'address_mismatch':'address_required';return;}
-      const request=await cart.submit(lang as Locale,{country:shippingCountry,method:shippingMethod,address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name}});
-      const response=await fetch('/api/shipping-quotes',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({requestKey:request.requestKey,locale:request.locale,items:request.items,country:shippingCountry,method:shippingMethod})});
+      const request=await cart.submit(lang as Locale,{country:shippingCountry,method:shippingMethod,address:profileCustomer?.shippingAddress,recipient:{name:profileCustomer?.name},...(contact.value?{contact:contact.value}:{})});
+      const response=await fetch('/api/shipping-quotes',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({requestKey:request.requestKey,locale:request.locale,items:request.items,country:shippingCountry,method:shippingMethod,...(contact.value?{contact:contact.value}:{})})});
       const data=await response.json().catch(()=>({}));
       if(response.status===401){quoteRequestState='login';return;}
       if(!response.ok){
@@ -149,7 +171,7 @@
   }
   async function calculateInternationalShipping(){
     if(savingAddress||!canSaveRecipient)return;savingAddress=true;addressSaveError=false;shippingQuote=null;shippingStatus='';quoteRequestState='';
-    try{const savedAddress={...address,country:shippingCountry.toUpperCase()};const response=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({name:recipientName.trim(),phone:profileCustomer?.phone??null,shippingAddress:savedAddress})});const result=await response.json().catch(()=>({}));if(response.status===401){profileLoginRequired=true;quoteRequestState='login';return;}if(!response.ok)throw Error();profileCustomer=result.customer??{...profileCustomer,name:recipientName.trim(),shippingAddress:savedAddress};if(shippingCountry!==savedAddress.country)return;address={...savedAddress};recipientName=profileCustomer.name??recipientName.trim();addressDirty=false;profileLoginRequired=false;await refreshShippingQuote();}catch{addressSaveError=true;}finally{savingAddress=false;}
+    try{const savedAddress={...address,country:shippingCountry.toUpperCase()};const response=await fetch('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),body:JSON.stringify({name:recipientName.trim(),phone:validLabelPhone(contactPhone)?contactPhone.trim():profileCustomer?.phone??null,shippingAddress:savedAddress})});const result=await response.json().catch(()=>({}));if(response.status===401){profileLoginRequired=true;quoteRequestState='login';return;}if(!response.ok)throw Error();profileCustomer=result.customer??{...profileCustomer,name:recipientName.trim(),shippingAddress:savedAddress};if(shippingCountry!==savedAddress.country)return;address={...savedAddress};recipientName=profileCustomer.name??recipientName.trim();addressDirty=false;profileLoginRequired=false;await refreshShippingQuote();}catch{addressSaveError=true;}finally{savingAddress=false;}
   }
 </script>
 
@@ -312,6 +334,13 @@
           </select></label>{/if}
           {#if shippingCountry==='TH'&&pickupEnabled}<label class="flex items-center gap-3 text-sm text-neutral-200"><input type="checkbox" class="checkbox checkbox-sm" bind:checked={pickupSelected}/>{t('cart.pickup')}</label>{/if}
           {#if shippingCountry==='TH'&&pickupSelected}<WorkshopLocation lang={lang as Locale}/>{/if}
+          {#if shippingMethod!=='pickup'}<fieldset class="min-w-0 space-y-3 border-t border-white/10 pt-4" aria-describedby="label-contact-help">
+            <legend class="sr-only">{contactWords.title}</legend>
+            <p id="label-contact-help" class="text-sm text-neutral-300"><strong class="block text-neutral-200">{contactWords.title}</strong>{contactWords.help}</p>
+            <label class="block text-sm text-neutral-200">{contactWords.phone}<input id="label-phone" class="input input-bordered mt-1 w-full bg-neutral-900 text-white" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" aria-invalid={contactError===contactWords.missing} bind:value={contactPhone} oninput={keepContact}/></label>
+            {#if shippingCountry!=='TH'}<label class="block text-sm text-neutral-200">{contactWords.email}<input id="label-email" class="input input-bordered mt-1 w-full bg-neutral-900 text-white" type="email" autocomplete="email" maxlength="320" aria-invalid={contactError===contactWords.wrongEmail} bind:value={contactEmail} oninput={keepContact}/></label>{/if}
+            {#if contactError}<p class="text-sm text-amber-200" role="alert">{contactError}</p>{/if}
+          </fieldset>{/if}
           {#if international}
             {#if !profileLoaded}<BrandLoader label={t('cart.profileLoading')} />
             {:else if profileLoginRequired}<p class="text-sm text-amber-200" role="alert">{t('cart.shippingQuoteLogin')} <a class="underline" href={profileLink()}>{t('flow.login')}</a></p>

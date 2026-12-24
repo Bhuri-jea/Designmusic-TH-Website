@@ -2,6 +2,7 @@
 import ProductLayout from '../../../layouts/ProductLayout.astro';
 import { isSupportedLocale } from '../../../lib/server/locales';
 import {publishedProduct} from '../../../lib/server/catalog-public';
+import CatalogProductPage from '../../../components/product/CatalogProductPage.astro';
 import CatalogPurchase from '../../../components/product/CatalogPurchase.svelte';
 
 const { lang, slug } = Astro.params;
@@ -16,9 +17,11 @@ const ui = {
   th: { backLabel: 'กลับไปยังผลิตภัณฑ์' },
 };
 const backLabel = ui[lang]?.backLabel ?? ui.en.backLabel;
+// A built-in product that moved keeps the page design it had.
+const moved = product.productKey !== product.slug;
 ---
 
-<ProductLayout
+{moved ? <CatalogProductPage lang={lang} slug={slug} {product}/> : <ProductLayout
   title={product.name}
   pageTitle={product.name}
   badge={product.badge}
@@ -30,7 +33,7 @@ const backLabel = ui[lang]?.backLabel ?? ui.en.backLabel;
 >
   <CatalogPurchase slot="purchase" client:load {product} {lang}/>
   <div class="prose prose-invert max-w-none"><p>{product.description}</p></div>
-</ProductLayout>
+</ProductLayout>}
 
 
 

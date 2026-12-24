@@ -1,3 +1,4 @@
+import {labelContact} from '../label-contact.ts';
 import {withThailand} from '../shipping-countries.ts';
 import { quoteCart } from '../catalog.ts';
 import {trustedSkusFromInventory} from './catalog-trust.ts';
@@ -40,9 +41,11 @@ export async function customerShippingQuotes(request:Request,deps=defaults){
 }
 export async function requestShippingQuote(request:Request,body:Record<string,unknown>,deps=defaults) {
  const customer=await deps.customer(request);
- if(Object.keys(body).some(key=>!['country','items','locale','requestKey','method'].includes(key))||!bookingUuid(body.requestKey)||typeof body.country!=='string'||!/^[A-Z]{2}$/.test(body.country))throw new HttpError(400,'invalid_shipping_quote');
+ if(Object.keys(body).some(key=>!['country','items','locale','requestKey','method','contact'].includes(key))||!bookingUuid(body.requestKey)||typeof body.country!=='string'||!/^[A-Z]{2}$/.test(body.country))throw new HttpError(400,'invalid_shipping_quote');
  const method=body.method??(body.country==='TH'?'ems_local':'epacket');
  if(!(body.country==='TH'?['ems_local','flash']:['epacket','ems_world']).includes(String(method)))throw new HttpError(400,'invalid_shipping_quote');
+ const contact=body.contact===undefined?null:labelContact(body.contact,customer.email,body.country);
+ if(body.contact!==undefined&&!contact)throw new HttpError(400,'invalid_label_contact');
  const address=customer.shippingAddress;
  if(!address||['line1','city','postal_code','country'].some(key=>typeof (address as any)[key]!=='string'||!(address as any)[key].trim())||!customer.name?.trim())throw new HttpError(400,'shipping_address_required');
  if(address.country!==body.country)throw new HttpError(400,'shipping_address_country_mismatch');
@@ -64,12 +67,12 @@ export async function requestShippingQuote(request:Request,body:Record<string,un
  }
  return createRequest();
  async function createRequest(){
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cart.fingerprint,body.country,address,method])));
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([cart.fingerprint,body.country,address,method,...(contact?[contact]:[])])));
  const fingerprint=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
  const row=await deps.rpc<any>('create_shipping_quote',{
   p_customer_id:customer.id,p_request_key:body.requestKey,p_fingerprint:fingerprint,p_cart_fingerprint:cart.fingerprint,
   p_currency:cart.currency,p_locale:body.locale,p_items:cart.lines,p_subtotal:cart.totalAmount,
-  p_weight_grams:grams,p_country:body.country,p_address:address,p_recipient:{name:customer.name},
+  p_weight_grams:grams,p_country:body.country,p_address:address,p_recipient:{name:customer.name,...(contact??{})},
  });
  if(row?.customerId!==customer.id)throw new HttpError(409,'shipping_quote_conflict');
  return publicShippingQuote(row);
@@ -78,7 +81,7 @@ export async function requestShippingQuote(request:Request,body:Record<string,un
 export async function adminShippingQuotes(request:Request,deps=defaults){
  await deps.admin(request);
  const rows=await deps.rpc<any[]>('admin_shipping_quotes',{});
- return (rows??[]).map(row=>({...publicShippingQuote(row),customerName:row.customerName,customerEmail:row.customerEmail}));
+ return (rows??[]).map(row=>({...publicShippingQuote(row),customerName:row.customerName,customerEmail:row.recipient?.email??row.customerEmail,customerPhone:row.recipient?.phone??null}));
 }
 export async function approveShippingQuote(request:Request,body:Record<string,unknown>,deps=defaults){
  const actor=await deps.admin(request);

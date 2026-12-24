@@ -1,6 +1,6 @@
 import { type CartInput, type Locale } from '../lib/catalog.ts';
 import { catalogPricing,displayNameFor,displayPriceFor } from './catalog-pricing.svelte.ts';
-import { CART_STORAGE_KEY, emptyCart, restoreCart, addCartItem, removeCartItem, setCartQuantity, cartItems, submitCart, mergeCartSubmission, bindOrder, reconcilePaid, consumeSubmittedCart, retireSubmission, type FulfillmentContext } from '../lib/cart-storage.ts';
+import { CART_STORAGE_KEY, emptyCart, restoreCart, addCartItem, removeCartItem, setCartQuantity, cartItems, submitCart, mergeCartSubmission, bindOrder, reconcilePaid, followRenamedProducts, consumeSubmittedCart, retireSubmission, type FulfillmentContext } from '../lib/cart-storage.ts';
 class Cart {
  state=$state(emptyCart());
  locale=$state<Locale>('en');
@@ -12,6 +12,7 @@ class Cart {
  get items(){return cartItems(this.state).map(item=>({...item,name:displayNameFor(item.productId,item.variant)??(item.productId==='shakuhachi'?'Shakuhachi S-1/D':item.productId==='saxophone-end-plug'?'Saxophone End Plug':item.productId),price:displayPriceFor(item.productId,item.variant,this.locale,item.options)??0}));}
  get count(){return this.items.reduce((sum,item)=>sum+item.quantity,0);}
  get total(){return this.items.reduce((sum,item)=>sum+item.price*item.quantity,0);}
+ followRenames(){if(!catalogPricing.skus.length)return;const before=$state.snapshot(this.state),next=followRenamedProducts(before,$state.snapshot(catalogPricing.skus));if(next!==before){this.state=next;this.persist();}}
  add(item:CartInput){this.state=addCartItem($state.snapshot(this.state),item);this.persist();}
  remove(item:CartInput){this.state=removeCartItem($state.snapshot(this.state),item);this.persist();}
  setQuantity(item:CartInput,quantity:number){this.state=setCartQuantity($state.snapshot(this.state),item,quantity);this.persist();}
