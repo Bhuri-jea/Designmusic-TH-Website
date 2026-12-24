@@ -6,6 +6,10 @@ export type ProductSection=typeof PRODUCT_SECTIONS[number];
 export const DEFAULT_PRODUCT_LAYOUT:ProductSection[][]=PRODUCT_SECTIONS.map(section=>[section]);
 export type ProductPresentation = {optionStyles:Record<string,OptionStyle>;reviews:CustomerReview[];layout?:ProductSection[][]};
 
+// The address may change only while the product is off the shop. After a first publication that breaks the old link.
+export function pageAddressState(lifecycle:string,wasPublished:boolean){return {locked:lifecycle==='published',breaksOldLink:wasPublished&&lifecycle!=='published'};}
+// These addresses are fixed pages of the site, so a product page there would never be shown.
+export const RESERVED_ADDRESSES=['woodwindaccessories'];
 export function productLifecycleActions(state:string):string[]{
  return state==='published'?['unpublish','archive']:state==='archived'?['restore']:['publish','archive'];
 }

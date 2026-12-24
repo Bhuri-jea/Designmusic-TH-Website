@@ -11,6 +11,7 @@ import { canStartCheckout } from '../quote-payment-window.ts';
 import type { OrderRecord } from './order-state.ts';
 import { requireDiscount } from './discounts.ts';
 import { applyDiscount } from '../discount.ts';
+import { labelContact } from '../label-contact.ts';
 type Country = NonNullable<Stripe.Checkout.SessionCreateParams['shipping_address_collection']>['allowed_countries'][number];
 type Sessions = {
     create: (params: Stripe.Checkout.SessionCreateParams, options: Stripe.RequestOptions) => Promise<Stripe.Checkout.Session>;
@@ -128,8 +129,11 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     requireCheckoutEnabled(credentials.live,deps.env);
     // Validate origin/destinations only after the authenticated checkout gate.
     let config = paymentConfig(deps.env, ['TH']);
-    if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId','discountCode'].includes(k)) || !uuid(body.requestKey))
+    if (Object.keys(body).some(k => !['requestKey', 'locale', 'items','shippingCountry','shippingMethod','quoteId','discountCode','contact'].includes(k)) || !uuid(body.requestKey))
         throw new HttpError(400, 'invalid_checkout');
+    // Quoted orders already carry the contact given with the quote request.
+    const contact=body.contact===undefined||body.quoteId!==undefined?null:labelContact(body.contact,customer.email,String(body.shippingCountry??'TH'));
+    if(body.contact!==undefined&&body.quoteId===undefined&&!contact)throw new HttpError(400,'invalid_label_contact');
     let storefront:any=null,inventory:any[]=[];
     try{storefront=await deps.rpc('storefront_config',{});}catch{}
     try{inventory=await deps.select<any>('inventory',{});}catch{}
@@ -177,13 +181,13 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     const locale = body.locale as Locale;
     const prefix = locale === 'en' ? '' : `/${locale}`;
     const deliverySnapshot=!approved&&shipping.country!=='TH'?{
-        recipient:{name:customer.name.trim()},
+        recipient:{name:customer.name.trim(),...(contact??{})},
         address:Object.fromEntries(['line1','line2','city','state','postal_code','country'].map(field=>{
             const value=String(customer.shippingAddress?.[field as keyof NonNullable<Customer['shippingAddress']>]??'').trim();
             return [field,field==='country'?value.toUpperCase():value];
         })),
     }:null;
-    const fingerprint = await checkoutFingerprint(JSON.stringify(['pay-to-secure-v1',quote.fingerprint,shipping.country,shipping.method,shipping.amount,shipping.weightGrams,...(deliverySnapshot?[deliverySnapshot]:[]),...(discount?[['discount',discount.code,discount.percent]]:[])]), config.key);
+    const fingerprint = await checkoutFingerprint(JSON.stringify(['pay-to-secure-v1',quote.fingerprint,shipping.country,shipping.method,shipping.amount,shipping.weightGrams,...(deliverySnapshot?[deliverySnapshot]:[]),...(discount?[['discount',discount.code,discount.percent]]:[]),...(contact&&!deliverySnapshot?[['contact',contact.phone,contact.email??'']]:[])]), config.key);
     const expiresAt=approved?Math.min(Math.floor(deps.now()/1000)+3600,Math.floor(Date.parse(approved.expiresAt)/1000)):Math.floor(deps.now()/1000)+3600;
     // A new quote must not be linked to an order that cannot open a provider session.
     if(approved&&!approved.orderId&&!canStartCheckout(expiresAt*1000,deps.now()))
@@ -209,6 +213,7 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
             referenceThbRate:shipping.referenceThbRate??(quote.currency==='thb'?1:null),referenceFxDate:shipping.referenceFxDate??null,
             ...(deliverySnapshot?{shippingAddressSnapshot:deliverySnapshot.address,shippingRecipientSnapshot:deliverySnapshot.recipient}:{}),
             ...(approved?{shippingQuoteId:approved.id,shippingQuoteVersion:approved.version,shippingQuoteAddress:approved.address,shippingQuoteRecipient:approved.recipient}:{}),
+            ...(contact?{labelContact:contact}:{}),
             ...(discount?{discountCode:discount.code,discountPercent:discount.percent,discountAmount:discount.amountOff}:{}),
             expiresAt,
         },
@@ -220,6 +225,11 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     }
     if (order.customerId !== customer.id || order.requestKey !== body.requestKey || order.fingerprint !== fingerprint)
         throw new HttpError(409, 'checkout_conflict');
+    // Remember a first phone number, so the customer does not type it again next time.
+    if (contact && !customer.phone && customer.name.trim()) {
+        try { await deps.rpc('update_customer_profile', { p_customer_id: customer.id, p_name: customer.name, p_phone: contact.phone, p_shipping_address: customer.shippingAddress }); }
+        catch { /* the order already has the number */ }
+    }
     if (order.cancellationStatus && order.cancellationStatus !== 'none' || !['pending','expired','failed'].includes(order.status))
         throw new HttpError(409, 'checkout_not_active');
     const stripe = deps.stripe(config.key);
@@ -336,7 +346,7 @@ export async function applySessionEvent(order: OrderRecord, session: Stripe.Chec
             p_payment_status: session.payment_status,
             p_shipping: session.payment_status === 'paid' && manual ? manual : session.payment_status === 'paid' && pickup ? {method:'pickup',recipient:{name:session.customer_details?.name??'Customer pickup'},address:{line1:'Customer pickup at Design Music',city:'Bangkok',state:'Bangkok',postal_code:'10120',country:'TH'}} : session.payment_status === 'paid' && shipping ? {
                 recipient: {
-                    name: shipping.name
+                    name: shipping.name, ...(order.checkoutParameters.labelContact ?? {})
                 },
                 address: shipping.address,
                 phone: session.customer_details?.phone ?? null,

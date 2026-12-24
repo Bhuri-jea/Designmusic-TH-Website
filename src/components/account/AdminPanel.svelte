@@ -128,7 +128,8 @@
       <article class="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6">
         <p class="text-sm text-neutral-400">{t('jobOrder')}: <span class="break-all">{shipment.order_id}</span></p>
         <p class="text-sm text-neutral-200">{lang==='th'?'วันที่สั่งซื้อ':'Ordered'}: {orderedDate(shipment.created_at)}</p>
-        <p class="break-words">{shipment.recipient?.name} · {shipment.address?.line1} · {shipment.address?.city} · {shipment.address?.postal_code} · {shipment.address?.country}</p>
+        <p class="break-words">{shipment.recipient?.name} · {[shipment.address?.line1,shipment.address?.line2,shipment.address?.city,shipment.address?.state,shipment.address?.postal_code,shipment.address?.country].filter(Boolean).join(' · ')}</p>
+        {#if shipment.recipient?.phone||shipment.recipient?.email||shipment.customerEmail}<p class="break-words">{#if shipment.recipient?.phone}{lang==='th'?'โทร':'Tel'}: <a class="underline" href={'tel:'+shipment.recipient.phone.replace(/[^+0-9]/g,'')}>{shipment.recipient.phone}</a>{/if}{#if shipment.recipient?.email||shipment.customerEmail}{shipment.recipient?.phone?' · ':''}{lang==='th'?'อีเมล':'Email'}: <a class="underline" href={'mailto:'+(shipment.recipient?.email??shipment.customerEmail)}>{shipment.recipient?.email??shipment.customerEmail}</a>{/if}</p>{/if}
         <p>{t('status')}: {shipment.status} · {t('fulfillment')}: {shippingServiceLabel(shipment.shipping_service ?? shipment.fulfillment_method)}</p>
         <dl class="grid gap-2 border-y border-white/10 py-3 sm:grid-cols-3">
           <div><dt class="text-sm text-neutral-400">{t('subtotal')}</dt><dd>{#if rateAvailable && currency !== 'THB'}{referenceMoney(subtotal, shipment)}<span class="ml-2 text-sm text-neutral-300">({money(subtotal, currency)})</span>{:else}{money(subtotal, currency)}{/if}</dd></div>

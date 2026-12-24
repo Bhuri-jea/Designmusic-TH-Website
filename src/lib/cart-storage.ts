@@ -1,11 +1,11 @@
 import { quoteCart, quoteCartDetails, priceFor, type CartInput, type CartQuote, type Locale,type TrustedCatalogSku } from './catalog.ts';
 type Lot = CartInput & { entryId: string };
-export type FulfillmentContext = {country:string;method:string;amount?:number;recipient?:{name?:string};address?:Record<string,string|undefined>;discount?:{code:string;percent:number;amountOff?:number}};
+export type FulfillmentContext = {country:string;method:string;amount?:number;recipient?:{name?:string};address?:Record<string,string|undefined>;discount?:{code:string;percent:number;amountOff?:number};contact?:{phone:string;email?:string}};
 type Attempt = {requestKey:string;locale:Locale;quote:CartQuote;lots:Lot[];orderId?:string;reconciled:boolean;fulfillment?:string;retired?:boolean};
 function fulfillmentIdentity(context?:FulfillmentContext):string|undefined {
  if(!context)return undefined;
  const address=context.address?Object.fromEntries(['line1','line2','city','state','postal_code','country'].map(key=>[key,key==='country'?(context.address?.[key]??'').trim().toUpperCase():(context.address?.[key]??'').trim()])):undefined;
- return canonical({country:context.country.trim().toUpperCase(),method:context.method,amount:context.amount??null,...(context.discount?{discount:`${context.discount.code}:${context.discount.percent}:${context.discount.amountOff??''}`}:{}),...(context.country.trim().toUpperCase()!=='TH'?{recipient:{name:context.recipient?.name?.trim()??''},address:address??null}:{})});
+ return canonical({country:context.country.trim().toUpperCase(),method:context.method,amount:context.amount??null,...(context.discount?{discount:`${context.discount.code}:${context.discount.percent}:${context.discount.amountOff??''}`}:{}),...(context.contact?{contact:context.contact}:{}),...(context.country.trim().toUpperCase()!=='TH'?{recipient:{name:context.recipient?.name?.trim()??''},address:address??null}:{})});
 }
 export type CartState = {version:1;items:Lot[];attempts:Attempt[]};
 export const CART_STORAGE_KEY='designmusic.cart.v1';
@@ -47,6 +47,12 @@ export function addCartItem(state:CartState,input:CartInput):CartState {
  const original={...input,entryId:crypto.randomUUID()};if(!validLot(original) || state.items.length>=100)throw Error('invalid_cart');
  const lot:Lot={productId:input.productId,variant:legacyShakuhachi(input)?'standard':input.variant,quantity:input.quantity,entryId:original.entryId,...(input.options?{options:{...input.options}}:{})};
  const next={...state,items:[...state.items,lot]};cartItems(next);return bounded(next);
+}
+// A product can move to a new address. Its SKU never changes, so carts filled earlier can follow it.
+export function followRenamedProducts(state:CartState,skus:Pick<TrustedCatalogSku,'sku'|'productSlug'>[]):CartState {
+ const now=new Map(skus.map(row=>[row.sku,row.productSlug]));let changed=false;
+ const items=state.items.map(lot=>{const slug=lot.variant?now.get(lot.variant):undefined;if(!slug||slug===lot.productId)return lot;changed=true;return {...lot,productId:slug};});
+ return changed?{...state,items}:state;
 }
 export function removeCartItem(state:CartState,input:CartInput):CartState {return {...state,items:state.items.filter(lot=>inputKey(lot)!==inputKey(input))};}
 export function setCartQuantity(state:CartState,input:CartInput,quantity:number):CartState {

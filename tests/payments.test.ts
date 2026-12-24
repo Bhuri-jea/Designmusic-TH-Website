@@ -867,3 +867,30 @@ test('checkout stops the saving at the maximum and still balances', async () => 
     assert.equal(reserved.p_amount_total, 99000);
     assert.equal(reserved.p_checkout_parameters.discountAmount, 10000);
 });
+
+test('phone and email for the parcel label travel with the paid order, in Thailand and abroad', async () => {
+    const contact = { phone: '+66 85 091 5959' };
+    const f = fixture();
+    let reserved: any;
+    const original = f.deps.rpc;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => { if (name === 'reserve_order') reserved = args; return original<T>(name, args); };
+    await checkout(new Request('https://shop.example.test'), { ...body, contact }, f.deps);
+    assert.deepEqual(reserved.p_checkout_parameters.labelContact, contact);
+    let delivered: any;
+    const order = { id: key, checkoutParameters: { labelContact: contact } } as any;
+    await applySessionEvent(order, { id: 'cs', payment_status: 'paid', currency: 'thb', amount_total: 1, collected_information: { shipping_details: { name: 'Buyer', address: { line1: '1', country: 'TH' } } } } as any, 'evt', 'checkout.session.completed', 1, { rpc: async (name: string, args: any) => { if (name === 'apply_stripe_event') delivered = args; } } as any);
+    assert.deepEqual(delivered.p_shipping.recipient, { name: 'Buyer', ...contact });
+    const abroad = fixture();
+    abroad.deps.customer = async () => ({ ...customer, shippingAddress: { line1: 'Street', line2: '', city: 'Tokyo', state: '', postal_code: '100', country: 'JP' } });
+    const run = abroad.deps.rpc;
+    abroad.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => { if (name === 'reserve_order') reserved = args; return run<T>(name, args); };
+    await checkout(new Request('https://shop.example.test'), { ...body, shippingCountry: 'JP', shippingMethod: 'epacket', contact: { ...contact, email: 'label@example.test' } }, abroad.deps);
+    assert.deepEqual(reserved.p_checkout_parameters.shippingRecipientSnapshot, { name: 'Buyer', ...contact, email: 'label@example.test' });
+});
+test('a wrong phone number is refused before anything is reserved, and a first number is kept in the profile', async () => {
+    const f = fixture();
+    await assert.rejects(checkout(new Request('https://shop.example.test'), { ...body, contact: { phone: '12' } }, f.deps), (error: any) => error.code === 'invalid_label_contact');
+    assert.equal(f.calls.some(call => call.name === 'reserve_order'), false);
+    await checkout(new Request('https://shop.example.test'), { ...body, contact: { phone: '0850915959' } }, f.deps);
+    assert.equal(f.calls.find(call => call.name === 'update_customer_profile')?.args.p_phone, '0850915959');
+});

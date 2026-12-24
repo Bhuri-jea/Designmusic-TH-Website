@@ -1,10 +1,12 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
 import { products } from '../../../lib/products';
+import { currentProductSlugs } from '../../../lib/server/product-keys';
 
 // All products that belong to this category
 const accessories = products.filter(p => p.category === 'woodwindaccessories');
 const hero = products.find(p => p.slug === 'woodwindaccessories')!;
+const slugs = await currentProductSlugs();
 ---
 
 <Layout title="木管配件">
@@ -62,7 +64,7 @@ const hero = products.find(p => p.slug === 'woodwindaccessories')!;
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {accessories.map((acc, i) => (
           <a
-            href={`/zh-CN/product/${acc.slug}`}
+            href={`/zh-CN/product/${slugs.get(acc.slug) ?? acc.slug}`}
             class="card group transition-colors hover:border-white/30"
             data-aos="fade-up"
             data-aos-delay={i * 100}

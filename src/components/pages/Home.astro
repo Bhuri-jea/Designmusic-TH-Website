@@ -2,12 +2,15 @@
 import Layout from '../../layouts/Layout.astro';
 import Hero from '../ui/Hero.svelte';
 import { ui, defaultLang } from '../../i18n/ui';
+import { currentProductSlugs } from '../../lib/server/product-keys';
 
 interface Props {
   lang: keyof typeof ui;
 }
 
 const { lang } = Astro.props;
+const slugs = await currentProductSlugs();
+const productPath = (key: string) => getPath('/product/' + (slugs.get(key) ?? key));
 
 function t(key: keyof typeof ui[typeof defaultLang]) {
   return ui[lang]?.[key] || ui[defaultLang][key];
@@ -59,7 +62,7 @@ function getPath(path: string) {
       <div class="grid grid-cols-1 md:grid-cols-3 md:grid-rows-2 gap-4 md:gap-6 h-auto md:h-[800px]">
         
         <!-- Large Featured Item -->
-        <a href={getPath('/product/shakuhachi')} class="group md:col-span-2 md:row-span-2 min-h-[520px] flex flex-col overflow-hidden rounded-md ikigai-glass">
+        <a href={productPath('shakuhachi')} class="group md:col-span-2 md:row-span-2 min-h-[520px] flex flex-col overflow-hidden rounded-md ikigai-glass">
           <div class="flex min-h-0 flex-1 items-center justify-center bg-neutral-900 p-4">
             <img
               src="/images/ShakuhachiPoster1.jpg"
@@ -77,7 +80,7 @@ function getPath(path: string) {
         </a>
 
         <!-- Smaller Item 1 -->
-        <a href={getPath('/product/siliconepads')} class="group min-h-[360px] flex flex-col overflow-hidden rounded-md ikigai-glass">
+        <a href={productPath('siliconepads')} class="group min-h-[360px] flex flex-col overflow-hidden rounded-md ikigai-glass">
           <div class="flex min-h-0 flex-1 items-center justify-center bg-neutral-900 p-4">
             <img src="/images/SiliconePad1.jpg" alt="Silicone instrument pads" class="w-full h-full object-contain" />
           </div>

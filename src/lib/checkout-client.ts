@@ -47,7 +47,7 @@ export async function resumeHostedCheckout(orderId: string, fetcher: typeof fetc
 export async function runCheckout(cart: CheckoutCart, locale: Locale, shipping: FulfillmentContext & { method:'ems_local'|'ems_world'|'epacket'|'flash'|'pickup' }, fetcher: typeof fetch = fetch, retryExpired=true): Promise<string> {
  const request = await cart.submit(locale,shipping);
  const response = await fetcher('/api/checkout', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({...request,shippingCountry:shipping.country,shippingMethod:shipping.method,...(shipping.discount?{discountCode:shipping.discount.code}:{})}),
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({...request,shippingCountry:shipping.country,shippingMethod:shipping.method,...(shipping.discount?{discountCode:shipping.discount.code}:{}),...(shipping.contact?{contact:shipping.contact}:{})}),
  });
  let data: any;
  try { data = await response.json(); } catch { throw new CheckoutError('checkout_unavailable'); }
