@@ -12,7 +12,7 @@ type Rpc = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
 const STATES = ['not_found', 'not_started', 'expired', 'used_up', 'already_used'];
 
 // Used by both the cart preview and the real checkout, so they can never disagree about a code.
-// The owner sets the maximum in baht. Other currencies use the same daily rate as postage, without its 5% margin.
+// The owner sets the maximum in baht. Other currencies use the same daily rate as postage, without its buffer.
 async function maximumFor(baht: number | null | undefined, currency: Currency, rates: () => Promise<ExchangeRates>): Promise<number | null> {
   if (baht === null || baht === undefined) return null;
   if (currency === 'thb') return baht * 100;

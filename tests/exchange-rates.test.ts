@@ -15,9 +15,9 @@ test('FX outages, invalid values, malformed/stale dates fail closed without a ma
  }
  const load=createExchangeRateLoader({now:()=>now,fetch:async()=>new Response('',{status:503})});await assert.rejects(load(),/shipping_fx_unavailable/);
 });
-test('only converted postage receives five percent; JPY rounds to whole yen',()=>{
+test('only converted postage receives seven percent; JPY rounds to whole yen',()=>{
  const fx={usdThb:35,jpyThb:.25,date:'2026-10-20',source:'Frankfurter' as const};
- assert.equal(convertPostage(50000,'thb'),50000);assert.equal(convertPostage(50000,'usd',fx),1500);assert.equal(convertPostage(50000,'jpy',fx),2100);
+ assert.equal(convertPostage(50000,'thb'),50000);assert.equal(convertPostage(50000,'usd',fx),1529);assert.equal(convertPostage(50000,'jpy',fx),2140);
  assert.throws(()=>convertPostage(50000,'usd'),/shipping_fx_unavailable/);
 });
 test('old shipments get labelled current reference rates without changing frozen totals or stored rates',async()=>{

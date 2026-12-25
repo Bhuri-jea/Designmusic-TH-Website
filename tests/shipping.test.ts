@@ -36,14 +36,14 @@ test('shipping uses total packaged cart weight and keeps Thailand pickup free', 
   assert.equal(pickup.total, 20000);
 });
 
-test('international ePacket table converts with the agreed five-percent buffer', async () => {
+test('international ePacket table converts with the agreed seven-percent buffer', async () => {
   const thb = await quoteShipping([item], 'th', 'JP', 'epacket', fixture(1000),address);
   assert.equal(thb.amount, 53000);
   const usd = await quoteShipping([item], 'en', 'JP', 'epacket', fixture(1000),address);
-  assert.equal(usd.amount, 1590);
+  assert.equal(usd.amount, 1621);
   assert.equal(usd.fxMarginApplied, true);
   const jpy = await quoteShipping([item], 'ja', 'JP', 'epacket', fixture(1000),address);
-  assert.equal(jpy.amount, 2226);
+  assert.equal(jpy.amount, 2269);
   await assert.rejects(quoteShipping([item], 'th', 'JP', 'epacket', fixture(2001),address), /shipping_contact_required/);
 });
 test('international fee calculation requires a complete address for the selected destination',async()=>{
@@ -54,7 +54,7 @@ test('maximum weight selects the smallest covering band and international minimu
  const deps=fixture(150);deps.config=async()=>({allowed_countries:['TH','JP'],pickup_enabled:true,usd_thb:999,jpy_thb:999,shipping_rates:{'TH:ems_local':[{maxGrams:100,thbMinor:3500},{maxGrams:200,thbMinor:5000}],'JP:epacket':[{maxGrams:100,thbMinor:10000},{maxGrams:200,thbMinor:20000}]}});
  assert.equal((await quoteShipping([item],'th','TH','ems_local',deps)).amount,5000);
  assert.equal((await quoteShipping([item],'th','JP','epacket',deps,address)).amount,50000);
- assert.equal((await quoteShipping([item],'en','JP','epacket',deps,address)).amount,1500);
+ assert.equal((await quoteShipping([item],'en','JP','epacket',deps,address)).amount,1529);
  await assert.rejects(quoteShipping([item],'th','TH','flash',deps),/shipping_rate_unconfigured/);
  await assert.rejects(quoteShipping([item],'th','JP','epacket',fixture(2001),address),/shipping_contact_required/);
 });

@@ -50,10 +50,10 @@ test('quote requests require matching address and either oversize weight or an u
  await requestShippingQuote(new Request('https://shop.test'),body,f.deps);
  assert.equal(f.calls[0].name,'create_shipping_quote');assert.equal(f.calls[0].args.p_weight_grams,200);
 });
-test('only an authorized seller can set the fee; THB conversion freezes the five percent buffer',async()=>{
+test('only an authorized seller can set the fee; THB conversion freezes the seven percent buffer',async()=>{
  const f=fixture();await approveShippingQuote(new Request('https://shop.test'),{quoteId:id,shippingThb:1000,note:' EMS '},f.deps);
  const args=f.calls.find(c=>c.name==='admin_approve_shipping_quote_v2').args;
- assert.equal(args.p_shipping_amount,3000);assert.equal(args.p_shipping_thb_minor,100000);assert.equal(args.p_actor,'seller-subject');assert.equal(args.p_note,'EMS');
+ assert.equal(args.p_shipping_amount,3058);assert.equal(args.p_shipping_thb_minor,100000);assert.equal(args.p_actor,'seller-subject');assert.equal(args.p_note,'EMS');
  f.row={...f.row,orderId:id};
  await assert.rejects(approveShippingQuote(new Request('https://shop.test'),{quoteId:id,shippingThb:1000,note:''},f.deps),/shipping_quote_not_editable/);
  f.deps.admin=async()=>{throw Error('forbidden');};
