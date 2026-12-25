@@ -40,11 +40,14 @@ export async function shipmentReferenceRates(rows:any[],load=loadExchangeRates){
     reference_fx_date:fx.date,reference_fx_current:true}:row);
 }
 
+// Added to shipping fees charged in USD or JPY, for both automatic fees and approved quotes.
+export const POSTAGE_FX_BUFFER_PERCENT = 7;
 export function convertPostage(thbMinor: number, currency: string, rates?: ExchangeRates) {
   if (!Number.isSafeInteger(thbMinor) || thbMinor < 0) throw new HttpError(400, 'invalid_shipping_amount');
   if (currency === 'thb') return thbMinor;
   if (!rates) throw new HttpError(503, 'shipping_fx_unavailable');
   const perUnit = currency === 'usd' ? rates.usdThb : currency === 'jpy' ? rates.jpyThb : 0;
   if (!Number.isFinite(perUnit) || perUnit <= 0) throw new HttpError(503, 'shipping_fx_unavailable');
-  return Math.ceil(thbMinor / (currency === 'jpy' ? 100 : 1) * 1.05 / perUnit);
+  // Whole-number arithmetic first, so rounding up never adds a stray cent.
+  return Math.ceil(thbMinor * (100 + POSTAGE_FX_BUFFER_PERCENT) / ((currency === 'jpy' ? 10000 : 100) * perUnit));
 }
