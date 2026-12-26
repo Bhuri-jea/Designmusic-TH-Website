@@ -46,7 +46,7 @@
  {:else if quotes===null}<BrandLoader label={t('loading')} />
  {:else if !quotes.length}<p>{t('empty')}</p>
  {:else}<div class="quote-list">{#each quotes as quote (quote.id)}<article class="quote">
-  <div class="top"><div><span class="label">{t('weight')}</span><strong>{(quote.weightGrams/1000).toLocaleString(lang,{maximumFractionDigits:2})} kg</strong></div>{#if quote.orderStatus!=='paid'}<div><span class="label">{t('expiry')} (Asia/Bangkok)</span><strong>{date(quote.expiresAt)}</strong></div>{/if}</div>
+  <div class="top">{#if quote.orderStatus!=='paid'}<div><span class="label">{t('expiry')} (Asia/Bangkok)</span><strong>{date(quote.expiresAt)}</strong></div>{/if}</div>
   {#if quote.linkedOrderCancellationStatus&&quote.linkedOrderCancellationStatus!=='none'||quote.linkedOrderRefundStatus}
    <OrderFinancialStatus order={{currency:quote.currency,cancellationStatus:quote.linkedOrderCancellationStatus??undefined,refundStatus:quote.linkedOrderRefundStatus,refundedAmount:quote.linkedOrderRefundedAmount??undefined}} {lang}/>
   {:else}<p class="state" role="status">{quote.orderStatus==='paid'?accountText(lang,'paymentPaid'):quote.orderStatus==='review'?accountText(lang,'paymentReview'):quote.orderStatus==='failed'?accountText(lang,'paymentFailed'):quote.orderStatus==='expired'?accountText(lang,'paymentFailed')+' · '+accountText(lang,'paymentExpired'):quote.status==='cancelled'?t('cancelled'):expired(quote)?t('expired'):['review','blocked'].includes(paymentAction(quote))?windowCopy[lang].review:paymentAction(quote)==='renew'?windowCopy[lang].renewal:t(quote.status)}</p>{/if}
