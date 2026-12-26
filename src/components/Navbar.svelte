@@ -2,11 +2,12 @@
  import BrandLoader from './ui/BrandLoader.svelte';
   import CartDiscount from './ui/CartDiscount.svelte';
   import { discount } from '../store/discount.svelte';
+  import { combinedShippingText } from '../i18n/combined-shipping';
   import { labelContactCopy } from '../i18n/label-contact';
   import { labelContact, validLabelPhone } from '../lib/label-contact';
   import { discountCopy, discountText } from '../i18n/discount';
   import { announcePageLoading } from '../lib/page-loader';
-  import { ShoppingCart, Menu, X, Globe, User } from 'lucide-svelte';
+  import { ShoppingCart, Package, Menu, X, Globe, User } from 'lucide-svelte';
   import { cart } from '../store/cart.svelte';
   import { ui, defaultLang } from '../i18n/ui';
   import { localizeProduct } from '../i18n/products';
@@ -43,6 +44,11 @@
   let profileCustomer=$state<any>(null),profileLoaded=$state(false),profileLoginRequired=$state(false),profileError=$state(false),configLoaded=$state(false),countryInitialized=false;
   let recipientName=$state(''),address=$state<ShippingAddress>(emptyAddress()),addressDirty=$state(false),savingAddress=$state(false),addressSaveError=$state(false);
   let shippingMethod=$derived<DeliveryService>(shippingCountry==='TH'&&pickupSelected?'pickup':selectedService);
+  // Only a fresh quote for this exact cart may promise anything about shipping.
+  let combine=$derived(shippingQuote&&!shippingStatus?shippingQuote.combine??null:null);
+  let boxPicks=$derived((combine?.picks??[]).map((pick:any)=>({...pick,product:catalogProducts.find(p=>p.slug===pick.slug)})).filter((pick:any)=>pick.product).slice(0,2));
+  const combineText=(key:Parameters<typeof combinedShippingText>[1],values?:Record<string,string>)=>combinedShippingText(lang as Locale,key,values);
+  const showBoxPicks=()=>document.getElementById('same-box')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});
   let international=$derived(!!shippingCountry&&shippingCountry!=='TH');
   let savedAddressMatches=$derived(!!profileCustomer?.name?.trim()&&!!profileCustomer?.shippingAddress&&profileCustomer.shippingAddress.country===shippingCountry&&!!profileCustomer.shippingAddress.line1?.trim()&&!!profileCustomer.shippingAddress.city?.trim()&&!!profileCustomer.shippingAddress.postal_code?.trim());
   // For the parcel label: a phone number for every delivery, and an email only outside Thailand.
@@ -365,6 +371,14 @@
         </div>
         {#if shippingStatus==='shipping_contact_required'}{#if discount.code}<p class="text-sm text-neutral-300">{discountText(lang as Locale,'quote')}</p>{/if}
         {:else}<CartDiscount lang={lang as Locale} disabled={isCheckingOut} />{/if}
+        {#if boxPicks.length}<section id="same-box" class="same-box" aria-labelledby="same-box-title">
+          <h3 id="same-box-title">{combineText('title')}</h3>
+          <ul>{#each boxPicks as pick (pick.slug)}<li><a href={getPath(`/product/${pick.slug}`)}>
+            {#if pick.product.thumbnail}<img src={pick.product.thumbnail} alt="" width="56" height="56" loading="lazy"/>{/if}
+            <span><strong>{localizeProduct(pick.product,lang as Locale).name}</strong><small>{combineText('price',{price:formatPrice(pick.from,lang as Locale)})}</small></span>
+            <em>{pick.extra===0?combineText('free'):combineText('extra',{extra:formatPrice(pick.extra,lang as Locale)})}</em>
+          </a></li>{/each}</ul>
+        </section>{/if}
       {/if}
     </div>
 
@@ -382,6 +396,13 @@
     {/if}
     {#if cart.items.length > 0}
       <div class="p-6 border-t border-white/10 bg-black/50">
+        {#if shippingMethod!=='pickup'&&shippingStatus!=='shipping_contact_required'}<div class="box-share">
+          <Package class="h-5 w-5 shrink-0" aria-hidden="true"/>
+          <p aria-live="polite">{#if combine&&combine.count>1&&combine.perItem<shippingQuote.amount}<strong>{combineText('each',{each:formatPrice(combine.perItem,lang as Locale)})}</strong>{#if combine.saved>0} {combineText('saved',{saved:formatPrice(combine.saved,lang as Locale)})}{/if}
+            {:else if combine&&combine.nextPerItem!==null}<strong>{combineText('next',{from:formatPrice(combine.perItem,lang as Locale),to:formatPrice(combine.nextPerItem,lang as Locale)})}</strong>
+            {:else}{combineText('shared')}{/if}
+            {#if boxPicks.length}<button type="button" onclick={showBoxPicks}>{combineText('see')}</button>{/if}</p>
+        </div>{/if}
         <div class="flex justify-between items-center mb-6 text-xl">
           <span class="font-light tracking-widest uppercase text-neutral-400">{t('cart.total')}</span>
           <span class="font-serif text-white">{formatPrice((shippingQuote?.total??cart.total)-(shippingStatus==='shipping_contact_required'?0:discount.result?.amountOff??0),lang as Locale)}</span>
@@ -397,4 +418,4 @@
     {/if}
   </dialog>
 {/if}
-<style>.discount-note{position:fixed;z-index:60;right:16px;bottom:16px;left:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:460px;margin-left:auto;padding:12px 16px;border-radius:12px;background:#d8ba78;color:#171a1b;box-shadow:0 8px 28px #0006}.discount-note button{display:grid;place-items:center;min-width:44px;min-height:44px}.address-save{background:#c2aa6a;color:#171a1b;border:1px solid #c2aa6a}.address-save:disabled{opacity:1;background:#66604e;color:#fff;border-color:#8b8269}dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}@media(prefers-reduced-motion:reduce){:global(*){transition-duration:0ms!important;animation-duration:0ms!important}}</style>
+<style>.box-share{display:flex;gap:10px;margin-bottom:16px;color:#e4cb92;font-size:14px;line-height:1.5}.box-share p{color:#e5e5e5}.box-share strong{display:block;color:#f0dcae;font-weight:600}.box-share button{min-height:24px;text-decoration:underline;text-underline-offset:3px;color:#e4cb92}.same-box{border-top:1px solid #ffffff1a;padding-top:16px}.same-box h3{font-family:inherit;font-size:14px;font-weight:600;color:#e5e5e5;margin-bottom:8px}.same-box ul{display:grid;gap:8px}.same-box a{display:flex;align-items:center;gap:12px;min-height:56px;color:#fff}.same-box a:hover strong{text-decoration:underline}.same-box img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex-shrink:0}.same-box span{flex:1;min-width:0}.same-box strong{display:block;font-size:14px;font-weight:500;overflow-wrap:anywhere}.same-box small{color:#b5b5b5;font-size:13px}.same-box em{font-style:normal;font-size:13px;color:#a7e3bd;text-align:right;max-width:40%}@media(min-width:1024px){.box-share,.same-box h3,.same-box strong{font-size:16px}.same-box small,.same-box em{font-size:15px}}.discount-note{position:fixed;z-index:60;right:16px;bottom:16px;left:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:460px;margin-left:auto;padding:12px 16px;border-radius:12px;background:#d8ba78;color:#171a1b;box-shadow:0 8px 28px #0006}.discount-note button{display:grid;place-items:center;min-width:44px;min-height:44px}.address-save{background:#c2aa6a;color:#171a1b;border:1px solid #c2aa6a}.address-save:disabled{opacity:1;background:#66604e;color:#fff;border-color:#8b8269}dialog::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}@media(prefers-reduced-motion:reduce){:global(*){transition-duration:0ms!important;animation-duration:0ms!important}}</style>

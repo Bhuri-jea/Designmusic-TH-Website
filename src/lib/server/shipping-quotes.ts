@@ -9,6 +9,7 @@ import { HttpError } from './http.ts';
 import { rpc, select } from './supabase.ts';
 import { checkout } from './payments.ts';
 import { quoteShipping } from './shipping.ts';
+import { PACKAGING_GRAMS, SHIPPING_MAX_GRAMS } from '../shipping-rates.ts';
 import { convertPostage, loadExchangeRates, type ExchangeRates } from './exchange-rates.ts';
 
 type Dependencies = {
@@ -55,11 +56,11 @@ export async function requestShippingQuote(request:Request,body:Record<string,un
  const prices:any=Object.fromEntries(inventory.map(row=>[row.sku,{usd:row.price_usd_minor,jpy:row.price_jpy,thb:row.price_thb_minor}]));
  let cart:Awaited<ReturnType<typeof quoteCart>>;
  try{cart=await quoteCart({items:body.items,locale:body.locale,prices,catalogSkus:trustedSkusFromInventory(inventory,body.locale as any)});}catch{throw new HttpError(400,'invalid_cart');}
- let grams=0;
+ let grams=PACKAGING_GRAMS;
  const unavailable=cart.lines.filter(line=>{const stock=inventory.find(row=>row.sku===line.sku);return !stock||!Number.isInteger(stock.on_hand)||!Number.isInteger(stock.reserved)||stock.on_hand-stock.reserved<line.quantity;}).map(line=>line.name);
  if(unavailable.length)throw new HttpError(409,'stock_unavailable',{items:unavailable});
  for(const line of cart.lines){const stock=inventory.find(row=>row.sku===line.sku)!;const weight=stock.weight_grams;if(!Number.isInteger(weight)||weight<=0)throw new HttpError(400,'product_weight_unconfigured');grams+=weight*line.quantity;}
- if(grams<=2000){
+ if(grams<=SHIPPING_MAX_GRAMS){
   try{await quoteShipping(body.items,'th',body.country,method,{config:async()=>config,inventory:async()=>inventory,exchangeRates:loadExchangeRates},address);}
   catch(error){if(error instanceof HttpError&&['shipping_rate_unconfigured','shipping_weight_uncovered','shipping_service_unavailable'].includes(error.code)){/* seller quote required */}else throw error;
    return createRequest();}

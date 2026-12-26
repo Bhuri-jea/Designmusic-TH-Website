@@ -37,7 +37,7 @@ test('quote projection preserves the service selected for domestic and internati
 test('oversize request snapshots server-priced items and saved address without reserving stock',async()=>{
  const f=fixture();await requestShippingQuote(new Request('https://shop.test'),body,f.deps);
  assert.deepEqual(f.calls.map(c=>c.name),['create_shipping_quote']);
- assert.equal(f.calls[0].args.p_subtotal,3000);assert.equal(f.calls[0].args.p_weight_grams,3000);
+ assert.equal(f.calls[0].args.p_subtotal,3000);assert.equal(f.calls[0].args.p_weight_grams,3300);
  assert.deepEqual(f.calls[0].args.p_address,address);
  await assert.rejects(requestShippingQuote(new Request('https://shop.test'),{...body,shippingAmount:1},f.deps),/invalid_shipping_quote/);
 });
@@ -46,9 +46,9 @@ test('quote requests require matching address and either oversize weight or an u
  f.deps.inventory=async()=>[{sku:'endplug-plain',on_hand:10,reserved:0,weight_grams:100}];
  await assert.rejects(requestShippingQuote(new Request('https://shop.test'),body,f.deps),/shipping_quote_not_required/);
  assert.equal(f.calls.length,0);
- f.deps.config=async()=>({allowed_countries:['TH','JP'],shipping_rates:{'TH:ems_local':[{maxGrams:200,thbMinor:null},{maxGrams:300,thbMinor:7000}]}});
+ f.deps.config=async()=>({allowed_countries:['TH','JP'],shipping_rates:{'TH:ems_local':[{maxGrams:500,thbMinor:null},{maxGrams:600,thbMinor:7000}]}});
  await requestShippingQuote(new Request('https://shop.test'),body,f.deps);
- assert.equal(f.calls[0].name,'create_shipping_quote');assert.equal(f.calls[0].args.p_weight_grams,200);
+ assert.equal(f.calls[0].name,'create_shipping_quote');assert.equal(f.calls[0].args.p_weight_grams,500);
 });
 test('only an authorized seller can set the fee; THB conversion freezes the seven percent buffer',async()=>{
  const f=fixture();await approveShippingQuote(new Request('https://shop.test'),{quoteId:id,shippingThb:1000,note:' EMS '},f.deps);

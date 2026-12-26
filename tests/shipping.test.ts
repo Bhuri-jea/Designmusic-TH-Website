@@ -18,18 +18,18 @@ function fixture(grams: number) {
   };
 }
 
-test('domestic EMS charges the owner rates at every weight boundary', async () => {
-  for (const [grams, thb] of [[1,35],[20,35],[21,50],[100,50],[101,70],[500,70],[501,80],[1000,80],[1001,100],[2000,100]]) {
+test('domestic EMS charges the owner rates at every weight boundary, with the 300 g box included', async () => {
+  for (const [grams, thb] of [[1,70],[200,70],[201,80],[700,80],[701,100],[1700,100]]) {
     const quote = await quoteShipping([item], 'th', 'TH', 'ems_local', fixture(grams));
     assert.equal(quote.amount, thb * 100);
     assert.equal(quote.total, 20000 + thb * 100);
   }
-  await assert.rejects(quoteShipping([item], 'th', 'TH', 'ems_local', fixture(2001)), /shipping_contact_required/);
+  await assert.rejects(quoteShipping([item], 'th', 'TH', 'ems_local', fixture(1701)), /shipping_contact_required/);
 });
 
-test('shipping uses total packaged cart weight and keeps Thailand pickup free', async () => {
+test('shipping uses the cart weight plus one box and keeps Thailand pickup free', async () => {
   const quote = await quoteShipping([{ ...item, quantity: 2 }], 'th', 'TH', 'ems_local', fixture(300));
-  assert.equal(quote.weightGrams, 600);
+  assert.equal(quote.weightGrams, 900);
   assert.equal(quote.amount, 8000);
   const pickup = await quoteShipping([item], 'th', 'TH', 'pickup', fixture(0));
   assert.equal(pickup.amount, 0);
@@ -37,12 +37,12 @@ test('shipping uses total packaged cart weight and keeps Thailand pickup free', 
 });
 
 test('international ePacket table converts with the agreed seven-percent buffer', async () => {
-  const thb = await quoteShipping([item], 'th', 'JP', 'epacket', fixture(1000),address);
+  const thb = await quoteShipping([item], 'th', 'JP', 'epacket', fixture(700),address);
   assert.equal(thb.amount, 53000);
-  const usd = await quoteShipping([item], 'en', 'JP', 'epacket', fixture(1000),address);
+  const usd = await quoteShipping([item], 'en', 'JP', 'epacket', fixture(700),address);
   assert.equal(usd.amount, 1621);
   assert.equal(usd.fxMarginApplied, true);
-  const jpy = await quoteShipping([item], 'ja', 'JP', 'epacket', fixture(1000),address);
+  const jpy = await quoteShipping([item], 'ja', 'JP', 'epacket', fixture(700),address);
   assert.equal(jpy.amount, 2269);
   await assert.rejects(quoteShipping([item], 'th', 'JP', 'epacket', fixture(2001),address), /shipping_contact_required/);
 });
@@ -51,7 +51,7 @@ test('international fee calculation requires a complete address for the selected
  await assert.rejects(quoteShipping([item],'en','JP','epacket',fixture(1000),{...address,country:'TH'}),/shipping_address_country_mismatch/);
 });
 test('maximum weight selects the smallest covering band and international minimum is 500 THB',async()=>{
- const deps=fixture(150);deps.config=async()=>({allowed_countries:['TH','JP'],pickup_enabled:true,usd_thb:999,jpy_thb:999,shipping_rates:{'TH:ems_local':[{maxGrams:100,thbMinor:3500},{maxGrams:200,thbMinor:5000}],'JP:epacket':[{maxGrams:100,thbMinor:10000},{maxGrams:200,thbMinor:20000}]}});
+ const deps=fixture(150);deps.config=async()=>({allowed_countries:['TH','JP'],pickup_enabled:true,usd_thb:999,jpy_thb:999,shipping_rates:{'TH:ems_local':[{maxGrams:400,thbMinor:3500},{maxGrams:500,thbMinor:5000}],'JP:epacket':[{maxGrams:400,thbMinor:10000},{maxGrams:500,thbMinor:20000}]}});
  assert.equal((await quoteShipping([item],'th','TH','ems_local',deps)).amount,5000);
  assert.equal((await quoteShipping([item],'th','JP','epacket',deps,address)).amount,50000);
  assert.equal((await quoteShipping([item],'en','JP','epacket',deps,address)).amount,1529);
@@ -59,7 +59,7 @@ test('maximum weight selects the smallest covering band and international minimu
  await assert.rejects(quoteShipping([item],'th','JP','epacket',fixture(2001),address),/shipping_contact_required/);
 });
 test('a blank covering price means unsupported even if a heavier priced band exists',async()=>{
- const deps={...fixture(150),config:async()=>({allowed_countries:['TH'],shipping_rates:{'TH:ems_local':[{maxGrams:100,thbMinor:3500},{maxGrams:200,thbMinor:null},{maxGrams:300,thbMinor:7000}]}})};
+ const deps={...fixture(150),config:async()=>({allowed_countries:['TH'],shipping_rates:{'TH:ems_local':[{maxGrams:400,thbMinor:3500},{maxGrams:500,thbMinor:null},{maxGrams:600,thbMinor:7000}]}})};
  await assert.rejects(quoteShipping([item],'th','TH','ems_local',deps),/shipping_service_unavailable/);
 });
 test('out-of-stock products are reported before the over-2 kg rule',async()=>{
