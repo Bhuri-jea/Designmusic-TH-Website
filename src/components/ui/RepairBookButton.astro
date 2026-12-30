@@ -1,0 +1,17 @@
+---
+// One button per repair card: it shows the starting price and opens the booking page with this service chosen.
+import type { Locale } from '../../lib/catalog';
+import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
+import { repairBookingHref, repairPriceLabel, type RepairSelection } from '../../lib/repair-guide';
+import { ui } from '../../i18n/ui';
+
+interface Props { lang: Locale; selection: RepairSelection; guide: readonly PublicRepairEntry[] }
+const { lang, selection, guide } = Astro.props;
+const entry = guide.find(row => row.instrument === selection.instrument && row.service === selection.service);
+const label = repairPriceLabel(lang, entry?.referencePriceThb) ?? ui[lang]['booking.assessment'];
+const book = { en: 'Book appointment', th: 'จองคิวซ่อม', ja: '予約する', 'zh-CN': '预约维修' }[lang];
+---
+<a class="btn repair-book w-full" href={repairBookingHref(lang, selection)} aria-label={`${label} – ${book}`}>
+  <span>{label}</span>
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+</a>

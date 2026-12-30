@@ -53,6 +53,13 @@ export function repairBookingHref(lang: Locale, { instrument, service }: RepairS
   return prefix + '/booking?' + new URLSearchParams({ instrument, service });
 }
 
+// The starting price as shown on a card's booking button; null when the price depends on an assessment.
+export function repairPriceLabel(lang: Locale, price: number | null | undefined): string | null {
+  if (price == null) return null;
+  const amount = new Intl.NumberFormat(lang).format(price) + ' THB';
+  return { en: 'Start from ' + amount, th: 'เริ่มต้น ' + amount, ja: amount + ' 〜', 'zh-CN': '起价 ' + amount }[lang];
+}
+
 export function repairServiceHref(lang: Locale, selection: RepairSelection): string {
   const prefix = lang === 'en' ? '' : '/' + lang;
   const { instrument, service } = selection;
