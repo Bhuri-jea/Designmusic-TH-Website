@@ -6,8 +6,9 @@ import { getPublicRepairGuide } from '../../lib/server/public-repair-guide';
 import CustomRepairCard from '../../components/ui/CustomRepairCard.astro';
 import PopularBadge from '../../components/ui/PopularBadge.astro';
 import RepairReference from '../../components/ui/RepairReference.astro';
+import RepairBookButton from '../../components/ui/RepairBookButton.astro';
 import SaxophoneReferencePicker from '../../components/ui/SaxophoneReferencePicker.astro';
-import { isCustomRepairService, SAXOPHONE_REPAIR_INSTRUMENTS, repairBookingHref, repairGuideEditHref, repairDisplayOrder, isPopularRepair } from '../../lib/repair-guide';
+import { isCustomRepairService, SAXOPHONE_REPAIR_INSTRUMENTS, repairGuideEditHref, repairDisplayOrder, isPopularRepair } from '../../lib/repair-guide';
 import { requireAdmin } from '../../lib/server/admin';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const saxophone = SAXOPHONE_REPAIR_INSTRUMENTS.find(instrument => instrument === Astro.url.searchParams.get('instrument')) ?? 'alto';
@@ -64,15 +65,13 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
           <div class="card-body">
             {isPopularRepair(repairGuide, saxophone, 'basic') && <PopularBadge lang="th" />}
             <h3 class="card-title text-2xl">พื้นฐาน</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
+            <RepairReference lang="th" id="saxophone-basic" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'basic' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'basic')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
               </ul>
             </RepairReference>
-            <div class="card-actions justify-end mt-8">
-              <a href={repairBookingHref('th', { instrument: saxophone, service: 'basic' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
-            </div>
+            <RepairBookButton lang="th" selection={{ instrument: saxophone, service: 'basic' }} guide={repairGuide} />
           </div>
         </div>)}
 
@@ -81,7 +80,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
           <div class="card-body relative">
             {isPopularRepair(repairGuide, saxophone, 'standard') && <PopularBadge lang="th" />}
             <h3 class="card-title text-2xl text-black">มาตรฐาน</h3>
-            <RepairReference lang="th" class="font-medium text-3xl my-4" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
+            <RepairReference lang="th" id="saxophone-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
@@ -90,9 +89,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
               </ul>
             </RepairReference>
-            <div class="card-actions justify-end mt-8">
-              <a href={repairBookingHref('th', { instrument: saxophone, service: 'standard' })} class="btn bg-black text-white hover:bg-neutral-800 w-full tracking-widest uppercase">ทำการจอง</a>
-            </div>
+            <RepairBookButton lang="th" selection={{ instrument: saxophone, service: 'standard' }} guide={repairGuide} />
           </div>
         </div>)}
 
@@ -101,7 +98,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
           <div class="card-body">
             {isPopularRepair(repairGuide, saxophone, 'overhaul') && <PopularBadge lang="th" />}
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
+            <RepairReference lang="th" id="saxophone-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: saxophone, service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === saxophone && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
@@ -112,9 +109,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ซ่อมรอยบุบ</li>
               </ul>
             </RepairReference>
-            <div class="card-actions justify-end mt-8">
-              <a href={repairBookingHref('th', { instrument: saxophone, service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
-            </div>
+            <RepairBookButton lang="th" selection={{ instrument: saxophone, service: 'overhaul' }} guide={repairGuide} />
           </div>
         </div>)}
         {customServices.filter(entry => entry.instrument === saxophone).map(entry => <CustomRepairCard {entry} lang="th" group="saxophone" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}
@@ -143,7 +138,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
           <div class="card-body">
             {isPopularRepair(repairGuide, 'bassoon', 'standard') && <PopularBadge lang="th" />}
             <h3 class="card-title text-2xl">มาตรฐาน</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
+            <RepairReference lang="th" id="bassoon-standard" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'standard' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'standard')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
@@ -152,9 +147,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนสปริง</li>
               </ul>
             </RepairReference>
-            <div class="card-actions justify-end mt-8">
-              <a href={repairBookingHref('th', { instrument: 'bassoon', service: 'standard' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
-            </div>
+            <RepairBookButton lang="th" selection={{ instrument: 'bassoon', service: 'standard' }} guide={repairGuide} />
           </div>
         </div>)}
 
@@ -163,7 +156,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
           <div class="card-body">
             {isPopularRepair(repairGuide, 'bassoon', 'overhaul') && <PopularBadge lang="th" />}
             <h3 class="card-title text-2xl">โอเวอร์ฮอล</h3>
-            <RepairReference lang="th" class="text-white font-medium text-3xl my-4" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
+            <RepairReference lang="th" id="bassoon-overhaul" editHref={canEdit ? repairGuideEditHref('th', { instrument: 'bassoon', service: 'overhaul' }) : undefined} entry={repairGuide.find(entry => entry.instrument === 'bassoon' && entry.service === 'overhaul')}>
               <ul class="space-y-3 mt-4 flex-grow font-light text-neutral-300">
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ปรับตั้งนวม</li>
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> เปลี่ยนไม้ก๊อก</li>
@@ -174,9 +167,7 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
                 <li class="flex items-center gap-3"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg> ซ่อมรอยบุบ</li>
               </ul>
             </RepairReference>
-            <div class="card-actions justify-end mt-8">
-              <a href={repairBookingHref('th', { instrument: 'bassoon', service: 'overhaul' })} class="btn btn-secondary w-full tracking-widest uppercase">ทำการจอง</a>
-            </div>
+            <RepairBookButton lang="th" selection={{ instrument: 'bassoon', service: 'overhaul' }} guide={repairGuide} />
           </div>
         </div>)}
         {customServices.filter(entry => entry.instrument === 'bassoon').map(entry => <CustomRepairCard {entry} lang="th" group="bassoon" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}

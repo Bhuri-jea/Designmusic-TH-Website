@@ -1,7 +1,8 @@
 ---
 import RepairReference from './RepairReference.astro';
 import PopularBadge from './PopularBadge.astro';
-import { repairBookingHref, repairGuideEditHref } from '../../lib/repair-guide';
+import RepairBookButton from './RepairBookButton.astro';
+import { repairGuideEditHref } from '../../lib/repair-guide';
 import type { Locale } from '../../lib/catalog';
 import type { PublicRepairEntry } from '../../lib/server/public-repair-guide';
 
@@ -14,7 +15,6 @@ interface Props {
 }
 
 const { entry, lang, group, canEdit, order } = Astro.props;
-const book = { en: 'Book appointment', th: 'ทำการจอง', ja: '予約する', 'zh-CN': '预约维修' };
 ---
 <div class="card" style={order === undefined ? undefined : `order:${order}`} data-popular={entry.popular ? 'true' : 'false'}>
   <div class="card-body">
@@ -22,13 +22,10 @@ const book = { en: 'Book appointment', th: 'ทำการจอง', ja: '予�
     <h3 class="card-title text-2xl break-words">{entry.name}</h3>
     <RepairReference
       lang={lang}
-      class="font-medium text-3xl my-4"
       id={group + '-' + entry.service}
       entry={entry}
       editHref={canEdit ? repairGuideEditHref(lang, entry) : undefined}
     />
-    <div class="card-actions mt-auto pt-8">
-      <a class="btn w-full" href={repairBookingHref(lang, entry)}>{book[lang]}</a>
-    </div>
+    <RepairBookButton lang={lang} selection={entry} guide={[entry]} />
   </div>
 </div>
