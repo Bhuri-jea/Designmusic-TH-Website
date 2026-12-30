@@ -74,7 +74,8 @@
     } catch (cause) {
       const key = (cause as Error).message;
       if (key === 'unauthenticated') { signedOut = true; message = code('signIn'); } else message = explain(key);
-      if (key.startsWith('discount_') || key === 'unauthenticated') applied = null;
+      // While another payment is being confirmed the code stays, so trying again never charges the full price by surprise.
+      if ((key.startsWith('discount_') && key !== 'discount_in_use') || key === 'unauthenticated') applied = null;
       await load();
     }
     paying = false;

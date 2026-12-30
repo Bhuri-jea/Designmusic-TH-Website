@@ -1,4 +1,4 @@
--- Run in the Supabase SQL Editor after migration 20261230000001_member_only_codes.sql. Everything is rolled back.
+-- Run in the Supabase SQL Editor after migration 20261230000002_one_open_payment_per_code.sql. Everything is rolled back.
 begin;
 do $$
 declare b jsonb; c jsonb; code uuid; bill jsonb := '{"customerName":"Test","customerEmail":"Buyer@example.invalid","locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}'; failed boolean; claimed public.outbox; m uuid; n uuid; e jsonb;

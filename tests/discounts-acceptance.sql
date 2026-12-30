@@ -1,4 +1,4 @@
--- Run in the Supabase SQL Editor after migration 20261223000004_repair_bills.sql. Everything is rolled back.
+-- Run in the Supabase SQL Editor after migration 20261230000002_one_open_payment_per_code.sql. Everything is rolled back.
 begin;
 do $$
 declare a uuid; b uuid; code uuid; o jsonb; again jsonb; key uuid := gen_random_uuid(); failed boolean; params jsonb; lines jsonb; full_lines jsonb; other uuid;
@@ -47,5 +47,48 @@ begin
  assert failed,'no two codes with the same name';
  perform public.admin_delete_discount_code(other);
  assert not has_function_privilege('anon','public.check_discount_code(text,uuid)','execute') and not has_table_privilege('authenticated','public.discount_codes','select'),'closed to browsers';
+end $$;
+do $$
+declare a uuid; twin uuid; b uuid; code uuid; o jsonb; o2 jsonb; r jsonb; r2 jsonb; params jsonb; failed boolean; k1 uuid := gen_random_uuid(); k2 uuid := gen_random_uuid();
+ lines jsonb := '[{"sku":"endplug-plain","productId":"saxophone-end-plug","variant":"endplug-plain","options":{},"quantity":1,"name":"Plug","unitAmount":18000}]';
+ bill jsonb := '{"customerName":"T","customerEmail":null,"locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}';
+begin
+ insert into public.customers(google_subject,email,name) values('one-a','one-a@example.invalid','A') returning id into a;
+ insert into public.customers(google_subject,email,name) values('one-twin','One-A@example.invalid','A2') returning id into twin;
+ insert into public.customers(google_subject,email,name) values('one-b','one-b@example.invalid','B') returning id into b;
+ update public.catalog_products set lifecycle='published' where slug='saxophone-end-plug';
+ update public.inventory set on_hand=50,reserved=0,weight_grams=50,lifecycle='active',product_lifecycle='published',sales_mode='checkout' where sku='endplug-plain';
+ params := jsonb_build_object('stockPolicy','pay_to_secure','expiresAt',extract(epoch from now()+interval '1 hour')::bigint,'fulfillmentMethod','ems_local','shippingCountry','TH','shippingAmount',5000,'estimatedWeightGrams',100);
+ perform public.admin_save_discount_code(null,'ONEOPEN',10,null,null,true,true,null,null,1,true,true,'fixture');
+ o := public.reserve_discounted_order('ONEOPEN',10,a,k1,'k1','thb',lines,23000,'th',params);
+ assert public.reserve_discounted_order('ONEOPEN',10,a,k1,'k1','thb',lines,23000,'th',params)->>'id'=o->>'id','pressing pay again is the same order';
+ failed:=false; begin perform public.reserve_discounted_order('ONEOPEN',10,a,k2,'k2','thb',lines,23000,'th',params); exception when sqlstate 'DC002' then failed:=true; end;
+ assert failed,'a second open order with the same code is refused';
+ failed:=false; begin perform public.reserve_discounted_order('ONEOPEN',10,twin,k2,'k2','thb',lines,23000,'th',params); exception when sqlstate 'DC002' then failed:=true; end;
+ assert failed,'also from a second account with the same email';
+ r := public.admin_create_repair_bill(repeat('p',32),bill,'fixture'); r2 := public.admin_create_repair_bill(repeat('q',32),bill,'fixture');
+ failed:=false; begin perform public.begin_repair_payment((r->>'id')::uuid,null,'ONEOPEN',10,10000,a); exception when sqlstate 'DC002' then failed:=true; end;
+ assert failed,'also on a repair bill';
+ assert public.check_discount_code('ONEOPEN',a)->>'state'='ok','the member may still choose the code: the older page is closed first';
+ assert public.check_discount_code('ONEOPEN',b)->>'state'='used_up','the last use is held for A';
+ assert jsonb_array_length(public.open_discount_payments('ONEOPEN',a,k1,null))=0 and jsonb_array_length(public.open_discount_payments('ONEOPEN',a,k2,null))=1,'only other payments are listed';
+ assert public.release_unstarted_order((o->>'id')::uuid),'an order without a payment page is released';
+ failed:=false; begin perform public.attach_checkout_session((o->>'id')::uuid,'cs_late','https://checkout.stripe.com/x',to_timestamp((params->>'expiresAt')::bigint)); exception when others then failed:=true; end;
+ assert failed,'and can no longer open one';
+ r := public.begin_repair_payment((r->>'id')::uuid,null,'ONEOPEN',10,10000,a);
+ failed:=false; begin perform public.begin_repair_payment((r2->>'id')::uuid,null,'ONEOPEN',10,10000,a); exception when sqlstate 'DC002' then failed:=true; end;
+ assert failed,'two repair bills cannot both hold the code';
+ assert public.release_repair_discount((r->>'id')::uuid,null),'released';
+ failed:=false; begin perform public.attach_repair_session((r->>'id')::uuid,(r->>'attempt')::int,'cs_late',now()+interval '1 hour'); exception when sqlstate '40001' then failed:=true; end;
+ assert failed,'a page still being made for the released bill is stopped';
+ r := public.repair_bill_by_token(repeat('p',32));
+ assert (r->>'total')::bigint=100000 and r->>'discountCode' is null,'the released bill is back to its full price';
+ o2 := public.reserve_discounted_order('ONEOPEN',10,a,k2,'k2','thb',lines,23000,'th',params);
+ perform public.attach_checkout_session((o2->>'id')::uuid,'cs_open','https://checkout.stripe.com/x',to_timestamp((params->>'expiresAt')::bigint));
+ assert not public.release_unstarted_order((o2->>'id')::uuid),'an order with a page is only closed through Stripe';
+ perform public.admin_save_discount_code(null,'NOLIMIT',10,null,null,true,true,null,null,null,false,true,'fixture');
+ perform public.reserve_discounted_order('NOLIMIT',10,a,gen_random_uuid(),'n1','thb',lines,23000,'th',params);
+ perform public.reserve_discounted_order('NOLIMIT',10,a,gen_random_uuid(),'n2','thb',lines,23000,'th',params);
+ assert not has_function_privilege('anon','public.open_discount_payments(text,uuid,uuid,uuid)','execute') and not has_function_privilege('authenticated','public.release_unstarted_order(uuid)','execute'),'closed to browsers';
 end $$;
 rollback;

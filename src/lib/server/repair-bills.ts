@@ -5,6 +5,7 @@ import { requireDiscount } from './discounts.ts';
 import { HttpError, assertSameOrigin, errorResponse, jsonResponse, readSameOriginJson } from './http.ts';
 import { paymentConfig, requireCheckoutEnabled } from './payments.ts';
 import { getEnv } from './env.ts';
+import { closeOtherDiscountPayments } from './open-discounts.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { loadExchangeRates, type ExchangeRates } from './exchange-rates.ts';
 import type { Discount } from '../discount.ts';
@@ -104,6 +105,7 @@ export async function payBill(token: unknown, code: unknown, deps = billDependen
   const discount = await billDiscount(bill, code, deps, customerId);
   const price = priced(bill, discount);
   const stripe = deps.stripe(config.key);
+  if (discount) await closeOtherDiscountPayments({ code: discount.code, customerId: customerId!, billId: bill.id }, { live: config.live, now: deps.now, rpc: deps.rpc, sessions: stripe });
   // One bill, one open payment page. The same choice reuses it; a different one closes it first, so nobody can pay twice.
   if (current?.status === 'open') {
     if (current.url && (bill.discountCode ?? null) === (discount?.code ?? null) && current.amount_total === price.total && current.expires_at * 1000 > deps.now() + 300_000) return { url: current.url };
@@ -141,6 +143,7 @@ export async function payBill(token: unknown, code: unknown, deps = billDependen
 function mapped(error: unknown): unknown {
   if (!(error instanceof SupabaseRequestError)) return error;
   if (error.databaseCode === 'DC001') return new HttpError(409, 'discount_changed');
+  if (error.databaseCode === 'DC002') return new HttpError(409, 'discount_in_use');
   if (error.databaseCode === '40001') return new HttpError(409, 'bill_busy');
   if (error.databaseCode === '23514') return new HttpError(409, 'bill_closed');
   return error;
