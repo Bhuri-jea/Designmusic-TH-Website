@@ -1,13 +1,18 @@
--- Run in the Supabase SQL Editor after migration 20261223000005_repair_income.sql. Everything is rolled back.
+-- Run in the Supabase SQL Editor after migration 20261230000002_one_open_payment_per_code.sql. Everything is rolled back.
 begin;
 do $$
-declare b jsonb; c jsonb; code uuid; bill jsonb := '{"customerName":"Test","customerEmail":"Buyer@example.invalid","locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}'; failed boolean; claimed public.outbox;
+declare b jsonb; c jsonb; code uuid; bill jsonb := '{"customerName":"Test","customerEmail":"Buyer@example.invalid","locale":"th","currency":"thb","note":"","dueAt":null,"allowCode":true,"items":[{"description":"Pads","unitAmount":50000,"quantity":2}]}'; failed boolean; claimed public.outbox; m uuid; n uuid; e jsonb;
 begin
+ insert into public.customers(google_subject,email,name) values('bill-m','member@example.invalid','M') returning id into m;
+ insert into public.customers(google_subject,email,name) values('bill-n','other@example.invalid','N') returning id into n;
  b := public.admin_create_repair_bill(repeat('a',32),bill,'fixture');
  assert (b->>'subtotal')::bigint=100000 and b->>'status'='open','created';
  code := public.admin_save_discount_code(null,'FIX10',10,null,null,false,true,null,null,1,true,true,'fixture');
- assert public.check_repair_discount('fix10',(b->>'id')::uuid)->>'state'='ok','code works on the bill';
- b := public.begin_repair_payment((b->>'id')::uuid,null,'FIX10',10,10000);
+ assert public.check_repair_discount('fix10',(b->>'id')::uuid,m)->>'state'='ok','code works on the bill';
+ assert public.check_repair_discount('fix10',(b->>'id')::uuid)->>'state'='not_found','a guest cannot use a code';
+ failed:=false; begin perform public.begin_repair_payment((b->>'id')::uuid,null,'FIX10',10,10000); exception when sqlstate 'DC001' then failed:=true; end;
+ assert failed,'nor start a discounted payment';
+ b := public.begin_repair_payment((b->>'id')::uuid,null,'FIX10',10,10000,m);
  assert (b->>'total')::bigint=90000 and (b->>'attempt')::int=1,'discount applied';
  perform public.attach_repair_session((b->>'id')::uuid,1,'cs_1',now()+interval '1 hour');
  failed:=false; begin perform public.begin_repair_payment((b->>'id')::uuid,null,null,null,0); exception when sqlstate '40001' then failed:=true; end;
@@ -15,13 +20,19 @@ begin
  failed:=false; begin perform public.attach_repair_session((b->>'id')::uuid,0,'cs_0',now()); exception when sqlstate '40001' then failed:=true; end;
  assert failed,'an old attempt cannot attach';
  c := public.admin_create_repair_bill(repeat('b',32),bill,'fixture');
- assert public.check_repair_discount('FIX10',(c->>'id')::uuid)->>'state'='used_up','the last place is held';
+ assert public.check_repair_discount('FIX10',(c->>'id')::uuid,n)->>'state'='used_up','the last place is held';
  b := public.apply_repair_payment((b->>'id')::uuid,'cs_1',90000,'thb','pi_1');
  assert b->>'status'='paid' and not (b->>'needsReview')::boolean,'paid';
  b := public.apply_repair_payment((b->>'id')::uuid,'cs_1',90000,'thb','pi_1');
  assert (select count(*) from public.outbox where dedupe_key like 'repair-bill:'||(b->>'id')||':%')=2,'one mail to the shop and one to the customer, once';
  perform public.admin_save_discount_code(code,'FIX10',10,null,null,true,true,null,null,null,true,true,'fixture');
- assert public.check_repair_discount('FIX10',(c->>'id')::uuid)->>'state'='already_used','same email on another bill';
+ assert public.check_repair_discount('FIX10',(c->>'id')::uuid,n)->>'state'='already_used','same email on another bill';
+ e := public.admin_create_repair_bill(repeat('e',32),bill||'{"customerEmail":null}','fixture');
+ assert public.check_repair_discount('FIX10',(e->>'id')::uuid,m)->>'state'='already_used','same member, bill without an email';
+ assert public.check_repair_discount('FIX10',(e->>'id')::uuid,n)->>'state'='ok','another member may use it';
+ assert public.check_discount_code('FIX10',m)->>'state'='already_used','a use on a repair bill also counts in the shop';
+ e := public.begin_repair_payment((e->>'id')::uuid,null,null,null,0);
+ assert e->>'attempt'='1','paying without a code needs no account';
  assert (select (x->>'uses')::int from jsonb_array_elements(public.admin_discount_codes()) x where x->>'code'='FIX10')=1,'counted in the code list';
  perform public.queue_repair_bill_email((c->>'id')::uuid); perform public.queue_repair_bill_email((c->>'id')::uuid);
  assert (select count(*) from public.outbox where topic='repair_bill_buyer' and dedupe_key like 'repair-bill:'||(c->>'id')||':%')=2,'the owner may send it again';

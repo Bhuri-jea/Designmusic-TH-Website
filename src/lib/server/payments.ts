@@ -16,6 +16,7 @@ type Country = NonNullable<Stripe.Checkout.SessionCreateParams['shipping_address
 type Sessions = {
     create: (params: Stripe.Checkout.SessionCreateParams, options: Stripe.RequestOptions) => Promise<Stripe.Checkout.Session>;
     retrieve: (id: string, options?: Stripe.RequestOptions) => Promise<Stripe.Checkout.Session>;
+    expire: (id: string) => Promise<Stripe.Checkout.Session>;
 };
 export type PaymentDependencies = {
     env: (name: string) => string | undefined;
@@ -39,6 +40,7 @@ export const paymentDependencies: PaymentDependencies = {
         return {
             create: (params, options) => client.checkout.sessions.create(params, options),
             retrieve: (id, options) => client.checkout.sessions.retrieve(id, {expand:['payment_intent.latest_charge']}, options),
+            expire: id => client.checkout.sessions.expire(id),
         };
     },
 };
@@ -192,6 +194,10 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     // A new quote must not be linked to an order that cannot open a provider session.
     if(approved&&!approved.orderId&&!canStartCheckout(expiresAt*1000,deps.now()))
         throw new HttpError(409,'shipping_quote_not_ready');
+    if (discount) {
+        const { closeOtherDiscountPayments } = await import('./open-discounts.ts');
+        await closeOtherDiscountPayments({ code: discount.code, customerId: customer.id, requestKey: body.requestKey }, { live: config.live, now: deps.now, rpc: deps.rpc, sessions: deps.stripe(config.key) });
+    }
     let order: OrderRecord;
     try { order = await deps.rpc<OrderRecord>(discount?'reserve_discounted_order':'reserve_order', {
         ...(discount?{p_code:discount.code,p_percent:discount.percent}:{}),
@@ -221,6 +227,8 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
     catch (error) {
         // The code ran out or changed between the check and the order.
         if (discount && error instanceof SupabaseRequestError && error.databaseCode === 'DC001') throw new HttpError(409, 'discount_changed');
+        // Another tab started a payment with this code at the same moment.
+        if (discount && error instanceof SupabaseRequestError && error.databaseCode === 'DC002') throw new HttpError(409, 'discount_in_use');
         throw error;
     }
     if (order.customerId !== customer.id || order.requestKey !== body.requestKey || order.fingerprint !== fingerprint)
@@ -245,7 +253,8 @@ export async function checkout(request: Request, body: Record<string, unknown>, 
             orderId: order.id, url: activeUrl(order.checkoutUrl)
         };
     }
-    if(order.status!=='pending')throw new HttpError(409,'checkout_not_active');
+    // Expired without a payment page: the cart may start again with a new order.
+    if(order.status!=='pending')throw new HttpError(409,order.status==='expired'?'checkout_expired':'checkout_not_active');
     await requireAvailableStock(order,deps);
     if (!canStartCheckout(order.checkoutParameters.expiresAt*1000,deps.now()))
         throw new HttpError(409, 'checkout_requires_review');

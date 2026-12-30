@@ -6,8 +6,13 @@
   import { normalizeCode } from '../../lib/discount';
   import { announcePageLoading } from '../../lib/page-loader';
   import { billMoney, type PublicBill } from '../../lib/repair-bill';
+  import { localizedPath } from '../../utils/navigation';
   import type { Locale } from '../../lib/catalog';
-  let { lang = 'en', token } = $props<{ lang?: Locale; token: string }>();
+  let { lang = 'en', token, signedIn = false } = $props<{ lang?: Locale; token: string; signedIn?: boolean }>();
+  // Discount codes are for members; paying the bill itself never needs an account.
+  let signedOut = $state(false);
+  const member = $derived(signedIn && !signedOut);
+  const loginHref = $derived(localizedPath('/login', lang) + '?returnTo=' + encodeURIComponent(localizedPath('/pay/' + token, lang)));
   const t = (key: keyof typeof billCopy.en, values: Record<string, string> = {}) => billCopy[lang as Locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
   const code = (key: keyof typeof discountCopy.en, values = {}) => discountText(lang, key, values);
   let bill = $state<PublicBill | null>(null), error = $state(''), message = $state('');
@@ -55,7 +60,7 @@
     if (!value) { codeError = code('discount_not_found'); return; }
     checking = true;
     try { applied = await post({ action: 'check', code: value }); typed = ''; }
-    catch (cause) { codeError = explain((cause as Error).message); }
+    catch (cause) { if ((cause as Error).message === 'unauthenticated') signedOut = true; else codeError = explain((cause as Error).message); }
     checking = false;
   }
   const explain = (key: string) => key in discountCopy.en ? code(key as 'failed') : key in billCopy.en ? t(key as 'failed') : t('failed');
@@ -68,8 +73,9 @@
       await load();
     } catch (cause) {
       const key = (cause as Error).message;
-      message = explain(key);
-      if (key.startsWith('discount_')) applied = null;
+      if (key === 'unauthenticated') { signedOut = true; message = code('signIn'); } else message = explain(key);
+      // While another payment is being confirmed the code stays, so trying again never charges the full price by surprise.
+      if ((key.startsWith('discount_') && key !== 'discount_in_use') || key === 'unauthenticated') applied = null;
       await load();
     }
     paying = false;
@@ -97,7 +103,8 @@
     {:else if bill.pastDue}<p class="state" role="status">{t('pastDue')}</p>
     {:else}
       {#if bill.dueAt}<p class="muted">{t('due', { date: day(bill.dueAt) })}</p>{/if}
-      {#if bill.allowCode && !applied}<form class="code no-print" onsubmit={apply}><label>{code('label')}<input autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" bind:value={typed} disabled={paying} /></label><button class="btn" disabled={checking || paying || !typed.trim()}>{#if checking}<BrandLoader size="inline" label={code('checking')} />{:else}{code('apply')}{/if}</button></form>{/if}
+      {#if bill.allowCode && !applied && !member}<p class="muted no-print">{code('guest')} <a class="link" href={loginHref}>{code('login')}</a></p>
+      {:else if bill.allowCode && !applied}<form class="code no-print" onsubmit={apply}><label>{code('label')}<input autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" bind:value={typed} disabled={paying} /></label><button class="btn" disabled={checking || paying || !typed.trim()}>{#if checking}<BrandLoader size="inline" label={code('checking')} />{:else}{code('apply')}{/if}</button></form>{/if}
       {#if codeError}<p class="warn" role="alert">{codeError}</p>{/if}
       <button class="pay no-print" onclick={pay} disabled={paying || checking}>{#if paying}<BrandLoader size="inline" label={t('starting')} />{:else}{t('pay', { amount: money(total) })}{/if}</button>
       <p class="muted small">{t(bill.currency === 'thb' ? 'cardThb' : 'card')} {t('secure')}</p>

@@ -55,7 +55,7 @@
 
 <section class="space-y-10" aria-labelledby="discount-title">
   <div><h1 id="discount-title" class="font-serif text-4xl">{say('Discount codes', 'โค้ดส่วนลด')}</h1>
-    <p class="mt-2 text-neutral-400">{say('Customers type the code in the cart or on a repair bill. It lowers product and repair prices, not shipping. Revenue share and sales reports use the price actually paid.', 'ลูกค้าใส่โค้ดในตะกร้าหรือในใบแจ้งค่าซ่อม ส่วนลดหักจากราคาสินค้าหรือค่าซ่อม ไม่รวมค่าส่ง ส่วนแบ่งและรายงานยอดขายคิดจากราคาที่จ่ายจริง')}</p></div>
+    <p class="mt-2 text-neutral-400">{say('Customers sign in, then type the code in the cart or on a repair bill. It lowers product and repair prices, not shipping. Revenue share and sales reports use the price actually paid.', 'ลูกค้าต้องเข้าสู่ระบบก่อน แล้วใส่โค้ดในตะกร้าหรือในใบแจ้งค่าซ่อม ส่วนลดหักจากราคาสินค้าหรือค่าซ่อม ไม่รวมค่าส่ง ส่วนแบ่งและรายงานยอดขายคิดจากราคาที่จ่ายจริง')}</p></div>
 
   <form class="space-y-4 rounded-2xl border border-white/10 p-5" onsubmit={save}>
     <h2 class="font-serif text-2xl">{form.id ? say('Edit code', 'แก้ไขโค้ด') : say('New code', 'สร้างโค้ดใหม่')}</h2>

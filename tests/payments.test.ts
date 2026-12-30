@@ -7,6 +7,8 @@ import { reconcilePayments } from '../src/lib/server/reconciliation.ts';
 import { HttpError } from '../src/lib/server/http.ts';
 import { SupabaseRequestError } from '../src/lib/server/supabase.ts';
 import type { OrderRecord } from '../src/lib/server/order-state.ts';
+// No older payment is open in these tests, so nothing may be closed at Stripe.
+const noExpire = async (): Promise<never> => { throw Error('unexpected'); };
 const customer = {
     id: '11111111-1111-4111-8111-111111111111', googleSubject: 'google-1', email: 'buyer@example.test', name: 'Buyer', phone: null, shippingAddress: null
 };
@@ -83,6 +85,7 @@ function fixture() {
                 }] : []) as T[];
         },
         stripe: () => ({
+            expire: noExpire,
             create: async (params, options) => {
                 providerCalls.push('create');
                 creates.push({
@@ -220,7 +223,7 @@ test('resume Checkout distinguishes provider confirmation, expiry and review sta
   [{status:'expired',payment_status:'unpaid'},'checkout_expired'],
  ] as const){
   const f=fixture();await checkout(request,body,f.deps);
-  f.deps.stripe=()=>({create:async()=>{throw Error('must not create');},retrieve:async()=>({...session(f.order!),...providerPatch}) as any});
+  f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('must not create');},retrieve:async()=>({...session(f.order!),...providerPatch}) as any});
   await assert.rejects(resumeCheckout(request,{orderId:key},f.deps),error=>(error as any).code===code);
  }
  const missing=fixture();await checkout(request,body,missing.deps);missing.order={...missing.order!,checkoutSessionId:null,checkoutUrl:null};
@@ -232,7 +235,7 @@ test('resume Checkout rejects expired, mismatched and unsafe stored sessions',as
  for(const mode of ['past','mismatch','unsafe']){
   const f=fixture();await checkout(request,body,f.deps);
   if(mode==='past')f.deps.now=()=>Date.parse(f.order!.expiresAt)+1;
-  if(mode==='mismatch')f.deps.stripe=()=>({create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'open',payment_status:'unpaid',amount_total:1}) as any});
+  if(mode==='mismatch')f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'open',payment_status:'unpaid',amount_total:1}) as any});
   if(mode==='unsafe')f.order={...f.order!,checkoutUrl:'https://evil.example/pay'};
   await assert.rejects(resumeCheckout(request,{orderId:key},f.deps));
  }
@@ -355,7 +358,7 @@ test('canonical hosted card checkout freezes locale amounts and retry parameters
 });
 test('uncertain create preserves hold and refuses new creation outside frozen window', async () => {
     const f = fixture();
-    f.deps.stripe = () => ({
+    f.deps.stripe = () => ({ expire: noExpire,
         create: async () => {
             throw new Error('secret transport timeout');
         }, retrieve: async () => {
@@ -373,7 +376,7 @@ test('attached session retrieval reuses URL while closed sessions never return a
     await checkout(new Request('https://shop.example.test'), body, f.deps);
     await checkout(new Request('https://shop.example.test'), body, f.deps);
     assert.equal(f.creates.length, 1);
-    f.deps.stripe = () => ({
+    f.deps.stripe = () => ({ expire: noExpire,
         create: async () => {
             throw Error('unexpected');
         }, retrieve: async () => ({
@@ -481,7 +484,7 @@ test('reconciliation recovers verified complete payments and only releases retri
             id: key
         }] as T[];
     for (const status of ['complete', 'open']) {
-        f.deps.stripe = () => ({
+        f.deps.stripe = () => ({ expire: noExpire,
             create: async () => {
                 throw Error('unused');
             }, retrieve: async () => ({
@@ -492,7 +495,7 @@ test('reconciliation recovers verified complete payments and only releases retri
     }
     assert.equal(f.calls.filter(c => c.name === 'apply_stripe_event').length, 1);
     assert.equal(f.calls.find(c=>c.name==='apply_stripe_event')!.args.p_event_id,'reconcile:paid:cs_1');
-    f.deps.stripe = () => ({
+    f.deps.stripe = () => ({ expire: noExpire,
         create: async () => {
             throw Error('unused');
         }, retrieve: async () => ({
@@ -608,7 +611,7 @@ test('reconciliation clamps requested batches to five and honors smaller batch l
             return Array.from({length: 8}, () => ({id: key})) as T[];
         };
         let retrieved = 0;
-        f.deps.stripe = () => ({
+        f.deps.stripe = () => ({ expire: noExpire,
             create: async () => {throw Error('unused');},
             retrieve: async () => {retrieved++; return {...session(f.order!), status:'open'} as unknown as Stripe.Checkout.Session;},
         });
@@ -630,7 +633,7 @@ test('elapsed reconciliation deadline defers provider calls after a slow order l
         return value;
     };
     let retrieved=0;
-    f.deps.stripe = () => ({create: async()=>{throw Error('unused');}, retrieve:async()=>{retrieved++;throw Error('must defer');}});
+    f.deps.stripe = () => ({ expire: noExpire,create: async()=>{throw Error('unused');}, retrieve:async()=>{retrieved++;throw Error('must defer');}});
     const result=await reconcilePayments(f.deps,{elapsedNow:()=>clock});
     assert.equal(retrieved,0);
     assert.equal(result.deferred,2);
@@ -642,7 +645,7 @@ test('reconciliation bounds real await time, disables provider retries and prese
     await checkout(new Request('https://shop.example.test'),body,f.deps);
     f.deps.select=async<T>()=>[{id:key}] as T[];
     let options: Stripe.RequestOptions | undefined;
-    f.deps.stripe=()=>({create:async()=>{throw Error('unused');},retrieve:async(_id,requestOptions)=>{
+    f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('unused');},retrieve:async(_id,requestOptions)=>{
         options=requestOptions;
         return new Promise<Stripe.Checkout.Session>(()=>{});
     }});
@@ -665,7 +668,7 @@ test('reconciliation total deadline bounds database awaits even when business ti
     f.deps.select = async <T>() => [{id:key}, {id:key}] as T[];
     f.deps.rpc = async <T>() => new Promise<T>(() => {});
     let retrieved = 0;
-    f.deps.stripe = () => ({create:async()=>{throw Error('unused');},retrieve:async()=>{retrieved++;throw Error('must not retrieve');}});
+    f.deps.stripe = () => ({ expire: noExpire,create:async()=>{throw Error('unused');},retrieve:async()=>{retrieved++;throw Error('must not retrieve');}});
     const started = Date.now();
     const result = await reconcilePayments(f.deps, {budgetMs: 15});
     assert.ok(Date.now() - started < 500);
@@ -680,7 +683,7 @@ test('a late provider rejection after timeout stays handled and cannot release s
     await checkout(new Request('https://shop.example.test'), body, f.deps);
     f.deps.select = async <T>() => [{id:key}] as T[];
     let rejectProvider!: (error: Error) => void;
-    f.deps.stripe = () => ({create:async()=>{throw Error('unused');},retrieve:async()=>new Promise<Stripe.Checkout.Session>((_resolve,reject)=>{rejectProvider=reject;})});
+    f.deps.stripe = () => ({ expire: noExpire,create:async()=>{throw Error('unused');},retrieve:async()=>new Promise<Stripe.Checkout.Session>((_resolve,reject)=>{rejectProvider=reject;})});
     const result = await reconcilePayments(f.deps, {budgetMs:100, retrieveTimeoutMs:5});
     rejectProvider(new Error('late provider failure'));
     await new Promise(resolve=>setTimeout(resolve, 10));
@@ -710,7 +713,7 @@ test('approved oversize quote freezes product prices, shipping fee and delivery 
  f.deps.select=async <T>(table:string,filters:Record<string,string>)=>table==='inventory'?[{sku:'endplug-plain',on_hand:20,reserved:0,price_usd_minor:9999,weight_grams:1500}] as T[]:originalSelect<T>(table,filters);
  f.deps.shippingQuote=async()=>{throw Error('oversize standard quote must not be used');};
  let created:any;
- f.deps.stripe=()=>({create:async(params)=>{created=params;return {...session(f.order!),amount_total:f.order!.amountTotal,url:'https://checkout.stripe.com/c/quoted',expires_at:params.expires_at!,status:'open'} as any;},retrieve:async()=>({...session(f.order!),amount_total:f.order!.amountTotal,status:'open'}) as any});
+ f.deps.stripe=()=>({expire:noExpire,create:async(params)=>{created=params;return {...session(f.order!),amount_total:f.order!.amountTotal,url:'https://checkout.stripe.com/c/quoted',expires_at:params.expires_at!,status:'open'} as any;},retrieve:async()=>({...session(f.order!),amount_total:f.order!.amountTotal,status:'open'}) as any});
  await checkout(new Request('https://shop.example.test'),{...body,quoteId:key},f.deps);
  assert.equal(created.line_items[0].price_data.unit_amount,1500);
  assert.equal(created.line_items[1].price_data.unit_amount,8000);
@@ -731,7 +734,7 @@ test('approved dynamic quotes retain approved names and prices and reject short 
  const originalRpc=f.deps.rpc;
  f.deps.rpc=async <T>(name:string,args:Record<string,unknown>)=>name==='shipping_quote_record'?approved as T:originalRpc<T>(name,args);
  f.deps.select=async <T>()=>[{sku:'endplug-plain',product_id:key,product_slug:'saxophone-end-plug',option_codes:['plain'],product_name:'Changed name',sales_mode:'checkout',product_lifecycle:'published',lifecycle:'active',on_hand:20,reserved:0,price_usd_minor:9999,weight_grams:1500}] as T[];
- f.deps.stripe=()=>({create:async(params)=>({...session(f.order!),amount_total:11000,url:'https://checkout.stripe.com/c/pay',expires_at:params.expires_at!,status:'open'}) as any,retrieve:async()=>({...session(f.order!),amount_total:11000,status:'open'}) as any});
+ f.deps.stripe=()=>({expire:noExpire,create:async(params)=>({...session(f.order!),amount_total:11000,url:'https://checkout.stripe.com/c/pay',expires_at:params.expires_at!,status:'open'}) as any,retrieve:async()=>({...session(f.order!),amount_total:11000,status:'open'}) as any});
  await checkout(new Request('https://shop.example.test'),{...body,quoteId:key},f.deps);
  assert.equal(f.order!.items[0].unitAmount,1500);
  assert.equal(f.order!.items[0].name,'Approved product name');
@@ -764,7 +767,7 @@ test('only Stripe verified expired unpaid sessions authorize restarting an old c
  for(const status of ['pending','expired','failed'] as const){
   for(const provider of [{status:'expired',payment_status:'unpaid',expected:'checkout_expired'},{status:'expired',payment_status:'paid',expected:'checkout_not_active'},{status:'expired',payment_status:'no_payment_required',expected:'checkout_not_active'},{status:'complete',payment_status:'paid',expected:'checkout_not_active'},{status:'open',payment_status:'unpaid',expected:status==='pending'?null:'checkout_not_active'}]){
    const f=fixture();await checkout(new Request('https://shop.example.test'),body,f.deps);f.order={...f.order!,status};
-   f.deps.stripe=()=>({create:async()=>{throw Error('must reuse');},retrieve:async()=>({...session(f.order!),...provider}) as any});
+   f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('must reuse');},retrieve:async()=>({...session(f.order!),...provider}) as any});
    if(provider.expected)await assert.rejects(checkout(new Request('https://shop.example.test'),body,f.deps),error=>(error as HttpError).code===provider.expected);
    else assert.equal((await checkout(new Request('https://shop.example.test'),body,f.deps)).orderId,key);
   }
@@ -802,7 +805,7 @@ test('paid reconciliation rejects provider mode, customer and amount mismatches'
  for(const patch of [{livemode:true},{amount_total:1},{metadata:{order_id:key,customer_id:'foreign'}}]){
   const f=fixture();await checkout(new Request('https://shop.example.test'),body,f.deps);
   f.deps.select=async<T>(_table:string,filters:Record<string,string>)=>filters.checkout_session_id==='is.null'?[] as T[]:[{id:key}] as T[];
-  f.deps.stripe=()=>({create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'complete',...patch}) as any});
+  f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'complete',...patch}) as any});
   const result=await reconcilePayments(f.deps);
   assert.equal(result.paid,0);assert.equal(result.errors,1);
   assert.equal(f.calls.filter(c=>c.name==='apply_stripe_event').length,0);
@@ -814,7 +817,7 @@ test('paid recovery preserves charge time for accounting and labels missing char
   const f=fixture();await checkout(new Request('https://shop.example.test'),body,f.deps);
   f.deps.select=async<T>(_table:string,filters:Record<string,string>)=>filters.checkout_session_id==='is.null'?[] as T[]:[{id:key}] as T[];
   const created=Date.parse('2026-09-30T16:59:59Z')/1000;
-  f.deps.stripe=()=>({create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'complete',...(hasCharge?{payment_intent:{id:'pi_verified',latest_charge:{paid:true,status:'succeeded',currency:'usd',amount:3000,created}}}:{})}) as any});
+  f.deps.stripe=()=>({expire:noExpire,create:async()=>{throw Error('unused');},retrieve:async()=>({...session(f.order!),status:'complete',...(hasCharge?{payment_intent:{id:'pi_verified',latest_charge:{paid:true,status:'succeeded',currency:'usd',amount:3000,created}}}:{})}) as any});
   const result=await reconcilePayments(f.deps);assert.equal(result.paid,1);
   const time=f.calls.find(c=>c.name==='record_order_payment_time')!;
   assert.equal(time.args.p_estimated,!hasCharge);
@@ -893,4 +896,32 @@ test('a wrong phone number is refused before anything is reserved, and a first n
     assert.equal(f.calls.some(call => call.name === 'reserve_order'), false);
     await checkout(new Request('https://shop.example.test'), { ...body, contact: { phone: '0850915959' } }, f.deps);
     assert.equal(f.calls.find(call => call.name === 'update_customer_profile')?.args.p_phone, '0850915959');
+});
+
+test('checkout with a code closes the member\'s other payment before the new order is made', async () => {
+    const f = fixture();
+    const original = f.deps.rpc, steps: string[] = [];
+    let taken = false;
+    f.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => {
+        steps.push(name);
+        if (name === 'check_discount_code') return { state: 'ok', code: 'SAVE10', percent: 10, productSlugs: null } as T;
+        if (name === 'open_discount_payments') { assert.deepEqual(args, { p_code: 'SAVE10', p_customer_id: customer.id, p_request_key: key, p_bill_id: null }); return [] as T; }
+        if (name === 'reserve_discounted_order') { if (taken) throw new SupabaseRequestError(502, 'DC002'); return original<T>('reserve_order', args); }
+        return original<T>(name, args);
+    };
+    await checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'SAVE10' }, f.deps).catch(() => null);
+    assert.ok(steps.indexOf('open_discount_payments') > 0 && steps.indexOf('open_discount_payments') < steps.indexOf('reserve_discounted_order'));
+    taken = true;
+    await assert.rejects(checkout(new Request('https://shop.example.test'), { ...body, discountCode: 'SAVE10' }, f.deps), (error: any) => error.status === 409 && error.code === 'discount_in_use');
+    steps.length = 0;
+    const plain = fixture(), plainRpc = plain.deps.rpc;
+    plain.deps.rpc = async <T>(name: string, args: Record<string, unknown>) => { steps.push(name); return plainRpc<T>(name, args); };
+    await checkout(new Request('https://shop.example.test'), body, plain.deps);
+    assert.equal(steps.includes('open_discount_payments'), false, 'orders without a code are left alone');
+});
+test('going back to a cart whose unopened order was released starts a fresh payment', async () => {
+    const f = fixture();
+    await checkout(new Request('https://shop.example.test'), body, f.deps);
+    f.order = { ...f.order!, status: 'expired', checkoutSessionId: null, checkoutUrl: null };
+    await assert.rejects(checkout(new Request('https://shop.example.test'), body, f.deps), (error: any) => error.code === 'checkout_expired');
 });

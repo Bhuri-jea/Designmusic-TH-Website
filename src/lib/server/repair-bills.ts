@@ -1,9 +1,11 @@
 import Stripe from 'stripe';
 import { requireAdmin } from './admin.ts';
+import { requireCustomer } from './customer.ts';
 import { requireDiscount } from './discounts.ts';
 import { HttpError, assertSameOrigin, errorResponse, jsonResponse, readSameOriginJson } from './http.ts';
 import { paymentConfig, requireCheckoutEnabled } from './payments.ts';
 import { getEnv } from './env.ts';
+import { closeOtherDiscountPayments } from './open-discounts.ts';
 import { rpc, select, SupabaseRequestError } from './supabase.ts';
 import { loadExchangeRates, type ExchangeRates } from './exchange-rates.ts';
 import type { Discount } from '../discount.ts';
@@ -12,11 +14,11 @@ import { MINIMUM, billNumber, billPath, discountBill, isBillToken, validateBill,
 type Rpc = <T>(name: string, args: Record<string, unknown>) => Promise<T>;
 type Session = Pick<Stripe.Checkout.Session, 'id' | 'status' | 'payment_status' | 'amount_total' | 'currency' | 'url' | 'expires_at' | 'payment_intent' | 'metadata' | 'livemode' | 'created'>;
 export type BillDependencies = {
-  env: (name: string) => string | undefined; now: () => number; rpc: Rpc; rates: () => Promise<ExchangeRates>;
+  env: (name: string) => string | undefined; now: () => number; rpc: Rpc; rates: () => Promise<ExchangeRates>; customer: (request: Request) => Promise<{ id: string }>;
   stripe: (key: string) => { create: (params: Stripe.Checkout.SessionCreateParams, options: Stripe.RequestOptions) => Promise<Session>; retrieve: (id: string) => Promise<Session>; expire: (id: string) => Promise<Session> };
 };
 export const billDependencies: BillDependencies = {
-  env: getEnv, now: Date.now, rpc, rates: loadExchangeRates,
+  env: getEnv, now: Date.now, rpc, rates: loadExchangeRates, customer: requireCustomer,
   stripe: key => {
     const client = new Stripe(key, { maxNetworkRetries: 1, timeout: 15000 });
     return { create: (params, options) => client.checkout.sessions.create(params, options), retrieve: id => client.checkout.sessions.retrieve(id, { expand: ['payment_intent'] }), expire: id => client.checkout.sessions.expire(id) };
@@ -63,10 +65,13 @@ export async function viewBill(token: unknown, deps = billDependencies): Promise
   return publicBill(bill, deps.now());
 }
 
-async function billDiscount(bill: Bill, code: unknown, deps: BillDependencies): Promise<Discount | null> {
-  if (code === undefined || code === null || code === '') return null;
+const noCode = (code: unknown) => code === undefined || code === null || code === '';
+// Codes are for signed-in members, so each use belongs to an account. A bill without a code can be paid by anyone with the link.
+async function billDiscount(bill: Bill, code: unknown, deps: BillDependencies, customerId?: string): Promise<Discount | null> {
+  if (noCode(code)) return null;
+  if (!customerId) throw new HttpError(401, 'unauthenticated');
   if (!bill.allowCode) throw new HttpError(409, 'discount_not_found');
-  return requireDiscount(code, bill.id, bill.currency, ((_name, args) => deps.rpc('check_repair_discount', { p_code: args.p_code, p_bill_id: bill.id })) as Rpc, deps.rates, 'repair');
+  return requireDiscount(code, customerId, bill.currency, ((_name, args) => deps.rpc('check_repair_discount', { p_code: args.p_code, p_bill_id: bill.id, p_customer_id: args.p_customer_id })) as Rpc, deps.rates, 'repair');
 }
 function requireOpen(bill: Bill, deps: BillDependencies) {
   if (bill.status === 'canceled') throw new HttpError(409, 'bill_canceled');
@@ -79,10 +84,10 @@ function priced(bill: Bill, discount: Discount | null) {
   return result;
 }
 
-export async function previewBillCode(token: unknown, code: unknown, deps = billDependencies) {
+export async function previewBillCode(token: unknown, code: unknown, deps = billDependencies, customerId?: string) {
   const bill = await findBill(token, deps);
   requireOpen(bill, deps);
-  const discount = await billDiscount(bill, code, deps);
+  const discount = await billDiscount(bill, code, deps, customerId);
   if (!discount) throw new HttpError(409, 'discount_not_found');
   const result = priced(bill, discount);
   return { code: discount.code, percent: discount.percent, amountOff: result.amountOff, total: result.total, maxOff: discount.maxOff ?? null };
@@ -91,15 +96,16 @@ export async function previewBillCode(token: unknown, code: unknown, deps = bill
 // Finished on the customer's side but not confirmed yet, for example a PromptPay transfer. A failed transfer may be tried again.
 const stillProcessing = (session: Session) => session.status === 'complete' && !(typeof session.payment_intent === 'object' && ['requires_payment_method', 'canceled'].includes(session.payment_intent?.status ?? ''));
 
-export async function payBill(token: unknown, code: unknown, deps = billDependencies): Promise<{ url: string } | { paid: true }> {
+export async function payBill(token: unknown, code: unknown, deps = billDependencies, customerId?: string): Promise<{ url: string } | { paid: true }> {
   const config = settings(deps);
   requireCheckoutEnabled(config.live, deps.env);
   const { bill, session: current } = await refreshBill(await findBill(token, deps), deps);
   if (bill.status === 'paid') return { paid: true };
   requireOpen(bill, deps);
-  const discount = await billDiscount(bill, code, deps);
+  const discount = await billDiscount(bill, code, deps, customerId);
   const price = priced(bill, discount);
   const stripe = deps.stripe(config.key);
+  if (discount) await closeOtherDiscountPayments({ code: discount.code, customerId: customerId!, billId: bill.id }, { live: config.live, now: deps.now, rpc: deps.rpc, sessions: stripe });
   // One bill, one open payment page. The same choice reuses it; a different one closes it first, so nobody can pay twice.
   if (current?.status === 'open') {
     if (current.url && (bill.discountCode ?? null) === (discount?.code ?? null) && current.amount_total === price.total && current.expires_at * 1000 > deps.now() + 300_000) return { url: current.url };
@@ -112,7 +118,7 @@ export async function payBill(token: unknown, code: unknown, deps = billDependen
   } else if (current && stillProcessing(current)) throw new HttpError(409, 'bill_processing');
   let started: Bill;
   try {
-    started = await deps.rpc<Bill>('begin_repair_payment', { p_id: bill.id, p_previous_session: bill.sessionId, p_code: discount?.code ?? null, p_percent: discount?.percent ?? null, p_discount: price.amountOff });
+    started = await deps.rpc<Bill>('begin_repair_payment', { p_id: bill.id, p_previous_session: bill.sessionId, p_code: discount?.code ?? null, p_percent: discount?.percent ?? null, p_discount: price.amountOff, ...(discount ? { p_customer_id: customerId } : {}) });
   } catch (error) { throw mapped(error); }
   const label = `${{ en: 'Repair bill', th: 'ใบแจ้งค่าซ่อม', ja: '修理代金', 'zh-CN': '维修账单' }[bill.locale]} ${billNumber(bill.number)}`;
   const page = config.origin + billPath(bill.token, bill.locale);
@@ -137,6 +143,7 @@ export async function payBill(token: unknown, code: unknown, deps = billDependen
 function mapped(error: unknown): unknown {
   if (!(error instanceof SupabaseRequestError)) return error;
   if (error.databaseCode === 'DC001') return new HttpError(409, 'discount_changed');
+  if (error.databaseCode === 'DC002') return new HttpError(409, 'discount_in_use');
   if (error.databaseCode === '40001') return new HttpError(409, 'bill_busy');
   if (error.databaseCode === '23514') return new HttpError(409, 'bill_closed');
   return error;
@@ -202,8 +209,9 @@ export async function handlePublicBill(request: Request, deps = billDependencies
     assertSameOrigin(request);
     const body = await readSameOriginJson(request);
     if (Object.keys(body).some(key => !['action', 'token', 'code'].includes(key))) throw new HttpError(400, 'invalid_action');
-    if (body.action === 'check') return jsonResponse(await previewBillCode(body.token, body.code, deps));
-    if (body.action === 'pay') return jsonResponse(await payBill(body.token, body.code, deps));
+    const customerId = noCode(body.code) ? undefined : (await deps.customer(request)).id;
+    if (body.action === 'check') return jsonResponse(await previewBillCode(body.token, body.code, deps, customerId));
+    if (body.action === 'pay') return jsonResponse(await payBill(body.token, body.code, deps, customerId));
     throw new HttpError(400, 'invalid_action');
   } catch (error) { return errorResponse(error); }
 }
