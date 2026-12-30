@@ -55,3 +55,9 @@ test('four languages, and customers are not shown the packing weight', () => {
   }
   assert.doesNotMatch(readFileSync('src/components/account/ShippingQuotes.svelte', 'utf8'), /weightGrams\/1000/);
 });
+test('"see what fits" always answers a click, even when the list is already on screen', () => {
+  const navbar = readFileSync(new URL('../src/components/Navbar.svelte', import.meta.url), 'utf8');
+  assert.match(navbar, /function showBoxPicks\(\)\{[^\n]*scrollIntoView[^\n]*boxNoticed=true/);
+  assert.match(navbar, /id="same-box" class="same-box" class:noticed=\{boxNoticed\}/);
+  assert.match(navbar, /\.same-box\.noticed\{/);
+});
