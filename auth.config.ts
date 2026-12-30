@@ -1,9 +1,16 @@
 import Google from '@auth/core/providers/google';
 import Credentials from '@auth/core/providers/credentials';
+import { CredentialsSignin } from '@auth/core/errors';
 import { defineConfig } from 'auth-astro';
 import { getEnv } from './src/lib/server/env.ts';
 import { captureGoogleSubject } from './src/lib/server/identity.ts';
 import { authenticateEmail } from './src/lib/server/email-auth.ts';
+import { HttpError } from './src/lib/server/http.ts';
+
+// The code reaches the login page, which explains it in the customer's language.
+class EmailSignInError extends CredentialsSignin {
+  constructor(code: string) { super(); this.code = code; }
+}
 
 export default defineConfig({
   session: { strategy: 'jwt', maxAge: 24 * 60 * 60 },
@@ -16,7 +23,8 @@ export default defineConfig({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        return authenticateEmail(credentials ?? {});
+        try { return await authenticateEmail(credentials ?? {}); }
+        catch (error) { throw new EmailSignInError(error instanceof HttpError ? error.code : 'service_unavailable'); }
       },
     }),
   ],

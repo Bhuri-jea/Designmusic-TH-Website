@@ -45,6 +45,8 @@ const navbarSession = session ? { user: { name: session.user?.name ?? null, imag
     {!noindex && alternates.map(link => <link rel="alternate" hreflang={link.hreflang} href={link.href} />)}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title} | Design Music</title>
+    {/* If Supabase sends an emailed link to another page of the site, its result still reaches the login page. */}
+    {route !== '/login' && <script is:inline define:vars={{ loginPath: (lang === 'en' ? '' : '/' + lang) + '/login' }}>if (/^#(?:.*&)?(?:access_token|error_code)=/.test(location.hash)) location.replace(loginPath + location.hash);</script>}
   </head>
   <body data-design-surface={surface} data-design-route={route} class="min-h-screen flex flex-col text-white antialiased selection:bg-white/20">
     <Navbar lang={lang} currentPath={currentPath} session={navbarSession} client:load />
