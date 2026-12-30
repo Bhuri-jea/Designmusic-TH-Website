@@ -39,3 +39,12 @@ test('every repair-services page orders its built-in and custom cards by the sam
     assert.equal(page.match(/<CustomRepairCard \{entry\}[^>]*order=\{repairDisplayOrder\(repairGuide, entry\.instrument, entry\.service\)\}/g)?.length, 4, file);
   }
 });
+
+test('every repair-services page shows saxophone, then clarinet, then bassoon, then other instruments', () => {
+  for (const file of ['repair-services', 'th/repair-services', 'ja/repair-services', 'zh-CN/repair-services']) {
+    const page = readFileSync(new URL(`../src/pages/${file}.astro`, import.meta.url), 'utf8');
+    const places = ['group="saxophone"', 'group="clarinet"', 'id="bassoon-standard"', 'group="other"'].map(mark => page.indexOf(mark));
+    assert.ok(places.every(place => place > 0), file);
+    assert.deepEqual(places, [...places].sort((a, b) => a - b), file);
+  }
+});

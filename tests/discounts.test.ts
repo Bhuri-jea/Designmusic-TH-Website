@@ -7,6 +7,7 @@ import { runCheckout } from '../src/lib/checkout-client.ts';
 import { addCartItem, emptyCart, submitCart } from '../src/lib/cart-storage.ts';
 import { renderDesign, validateDesign, type Design } from '../src/lib/email-design.ts';
 import { HttpError } from '../src/lib/server/http.ts';
+import { cartReturnPath, safeCallback } from '../src/utils/navigation.ts';
 import { SupabaseRequestError } from '../src/lib/server/supabase.ts';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -140,4 +141,16 @@ test('pages, menu and cart are wired up', () => {
   for (const file of ['src/pages/admin/discounts.astro', 'src/pages/th/admin/discounts.astro', 'src/pages/api/admin/discounts.ts', 'src/pages/api/discount.ts', 'src/components/account/DiscountManager.svelte']) assert.ok(existsSync(file), file);
   assert.match(read('src/layouts/AdminLayout.astro'), /key: 'discounts'/);
   assert.match(read('src/components/Navbar.svelte'), /<CartDiscount /);
+});
+
+test('signing in for a code brings the customer back to where the code was needed', () => {
+  const bill = '/pay/' + 'aB3_-'.repeat(6) + 'xy';
+  assert.equal(safeCallback(bill, 'en'), bill);
+  assert.equal(safeCallback('/th' + bill, 'th'), '/th' + bill);
+  for (const bad of ['/pay/short', '/pay/' + 'a'.repeat(33), bill + '/x', '//evil.test' + bill]) assert.equal(safeCallback(bad, 'en'), '/profile', bad);
+  assert.equal(cartReturnPath('/th/product/shakuhachi', 'th'), '/th/product/shakuhachi');
+  assert.equal(cartReturnPath('/product/shakuhachi?discount=SAVE10', 'en'), '/product/shakuhachi', 'a promotion link keeps its product');
+  assert.equal(cartReturnPath('/repair-services', 'en'), '/product');
+  assert.equal(cartReturnPath('/ja', 'ja'), '/ja/product');
+  for (const path of ['/th/product/shakuhachi', '/product']) assert.equal(safeCallback(cartReturnPath(path, path === '/product' ? 'en' : 'th'), path === '/product' ? 'en' : 'th'), path);
 });

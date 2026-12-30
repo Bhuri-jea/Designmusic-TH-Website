@@ -15,7 +15,7 @@
   import WorkshopLocation from './ui/WorkshopLocation.svelte';
   import {onMount} from 'svelte';
   import {formatPrice,type Locale} from '../lib/catalog';
-  import {localizedPath,switchLocale} from '../utils/navigation';
+  import {cartReturnPath,localizedPath,switchLocale} from '../utils/navigation';
   import {langCookieValue} from '../lib/locale-detect';
   import {runCheckout, CheckoutError} from '../lib/checkout-client';
   import {loadCatalogPricing} from '../store/catalog-pricing.svelte';
@@ -90,7 +90,7 @@
     const [configResult,profileResult]=await Promise.allSettled([fetch('/api/shipping-config',{cache:'no-store',signal:AbortSignal.timeout(15000)}),fetch('/api/profile',{cache:'no-store',signal:AbortSignal.timeout(15000)})]);
     try{if(configResult.status!=='fulfilled'||!configResult.value.ok)throw Error();const config=await configResult.value.json();shippingCountries=Array.isArray(config.countries)?[...config.countries.filter((code:string)=>code==='TH'),...config.countries.filter((code:string)=>code!=='TH')]:[];pickupEnabled=config.pickupEnabled===true;configLoaded=true;}catch{configError=true;shippingStatus='shipping-options-unavailable';configLoaded=true;}
     if(profileResult.status==='fulfilled')await applyProfileResponse(profileResult.value);else{profileError=true;profileLoaded=true;}
-    resolveInitialCountry();
+    resolveInitialCountry();reopenCart();
   }
   async function applyProfileResponse(response:Response){
     profileError=false;profileLoginRequired=response.status===401;
@@ -103,6 +103,11 @@
   function setShippingCountry(value:string){shippingCountry=value;selectedService=value==='TH'?'ems_local':'epacket';pickupSelected=false;quoteRequestState='';shippingQuote=null;shippingStatus='';++quoteSequence;}
   function markAddressDirty(){addressDirty=true;shippingQuote=null;shippingStatus='';quoteRequestState='';++quoteSequence;}
   function addressRequiredForCountry(country=shippingCountry){const saved=profileCustomer?.shippingAddress;return !profileCustomer?.name?.trim()||!saved||saved.country!==country||!saved.line1?.trim()||!saved.city?.trim()||!saved.postal_code?.trim();}
+  // Signing in for a discount code brings the customer back to an open cart.
+  const REOPEN_KEY='designmusic.reopen-cart';
+  let codeLogin=$derived(getPath('/login')+'?returnTo='+encodeURIComponent(cartReturnPath(currentPath,lang as Locale)));
+  function rememberCart(){try{sessionStorage.setItem(REOPEN_KEY,'1');}catch{}}
+  function reopenCart(){if(!profileCustomer||cartReturnPath(window.location.pathname,lang as Locale)!==window.location.pathname)return;try{if(sessionStorage.getItem(REOPEN_KEY)){sessionStorage.removeItem(REOPEN_KEY);if(cart.items.length)cart.isOpen=true;}}catch{}}
   function profileLink(){return getPath('/login')+'?returnTo='+encodeURIComponent(getPath('/profile'));}
   $effect(()=>{cart.locale=lang as Locale;});
   $effect(()=>{if(cart.isOpen && cartDialog && !cartDialog.open){cartDialog.showModal();}if(isMenuOpen && menuDialog && !menuDialog.open){menuDialog.showModal();}if(cart.isOpen || isMenuOpen){const old=document.body.style.overflow;document.body.style.overflow='hidden';return ()=>{document.body.style.overflow=old;};}});
@@ -293,7 +298,7 @@
   </dialog>
 {/if}
 
-{#if discount.justSaved}<div class="discount-note" role="status"><span>{discountText(lang as Locale,'saved',{code:discount.justSaved})}</span><button type="button" aria-label={t('flow.close')} onclick={()=>discount.justSaved=''}><X class="h-5 w-5" /></button></div>{/if}
+{#if discount.justSaved}<div class="discount-note" role="status"><span>{discountText(lang as Locale,profileLoginRequired?'savedGuest':'saved',{code:discount.justSaved})}{#if profileLoginRequired} <a class="underline" href={codeLogin} onclick={rememberCart}>{discountText(lang as Locale,'login')}</a>{/if}</span><button type="button" aria-label={t('flow.close')} onclick={()=>discount.justSaved=''}><X class="h-5 w-5" /></button></div>{/if}
 {#if cart.isOpen}
   <dialog bind:this={cartDialog} oncancel={(event)=>{event.preventDefault();closeCart();}} aria-labelledby="cart-title" class="fixed top-0 right-0 m-0 ml-auto max-h-none w-full sm:w-[400px] h-full bg-neutral-950 border-l border-white/10 z-[70] flex flex-col shadow-2xl">
     <div class="p-6 border-b border-white/10 flex justify-between items-center bg-black/50">
@@ -370,7 +375,7 @@
           {:else if international}<p class="text-sm text-neutral-300" role="status">{t('cart.shippingAddressNeeded')}</p>{/if}
         </div>
         {#if shippingStatus==='shipping_contact_required'}{#if discount.code}<p class="text-sm text-neutral-300">{discountText(lang as Locale,'quote')}</p>{/if}
-        {:else}<CartDiscount lang={lang as Locale} disabled={isCheckingOut} />{/if}
+        {:else}<CartDiscount lang={lang as Locale} disabled={isCheckingOut} guest={profileLoginRequired} loginHref={codeLogin} onlogin={rememberCart} />{/if}
         {#if boxPicks.length}<section id="same-box" class="same-box" aria-labelledby="same-box-title">
           <h3 id="same-box-title">{combineText('title')}</h3>
           <ul>{#each boxPicks as pick (pick.slug)}<li><a href={getPath(`/product/${pick.slug}`)}>

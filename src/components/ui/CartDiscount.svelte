@@ -5,8 +5,8 @@
   import { discountCopy, discountText } from '../../i18n/discount';
   import { normalizeCode } from '../../lib/discount';
   import { formatPrice, type Locale } from '../../lib/catalog';
-  import { localizedPath } from '../../utils/navigation';
-  let { lang = 'en', disabled = false } = $props<{ lang?: Locale; disabled?: boolean }>();
+  // Codes are for members: a guest is asked to sign in instead of typing a code that would be refused.
+  let { lang = 'en', disabled = false, guest = false, loginHref, onlogin } = $props<{ lang?: Locale; disabled?: boolean; guest?: boolean; loginHref: string; onlogin?: () => void }>();
   const t = (key: keyof typeof discountCopy.en, values = {}) => discountText(lang, key, values);
   let typed = $state('');
   // Any change in the cart can change the saving, so ask the server again.
@@ -32,11 +32,13 @@
       {:else}<strong>{discount.code}</strong>{/if}
       <button type="button" class="min-h-11 shrink-0 whitespace-nowrap px-2 underline" {disabled} onclick={() => discount.set('')}>{t('remove')}</button>
     </div>
+  {:else if guest}
+    <p>{t('guest')} <a class="underline" href={loginHref} onclick={onlogin}>{t('login')}</a></p>
   {:else}
     <form class="flex items-end gap-2" onsubmit={apply}>
       <label class="min-w-0 flex-1">{t('label')}<input class="input input-bordered mt-1 w-full bg-neutral-900 text-white uppercase" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" bind:value={typed} {disabled} /></label>
       <button class="btn btn-secondary min-h-11" disabled={disabled || !typed.trim()}>{t('apply')}</button>
     </form>
   {/if}
-  {#if discount.error && !discount.checking}<p class="mt-2 text-amber-200" role="alert">{t(discount.error as 'failed')}{#if discount.error === 'signIn'} <a class="underline" href={localizedPath('/login', lang)}>{t('login')}</a>{/if}</p>{/if}
+  {#if discount.error && !discount.checking}<p class="mt-2 text-amber-200" role="alert">{t(discount.error as 'failed')}{#if discount.error === 'signIn'} <a class="underline" href={loginHref} onclick={onlogin}>{t('login')}</a>{/if}</p>{/if}
 </div>

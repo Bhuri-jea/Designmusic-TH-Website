@@ -82,7 +82,7 @@
     </fieldset>
     <label class="block">{say('Note to the customer (optional)', 'ข้อความถึงลูกค้า (ไม่บังคับ)')}<textarea class="input mt-1 block w-full" rows="3" maxlength="1000" bind:value={form.note}></textarea></label>
     <div class="flex flex-wrap items-end gap-6"><label>{say('Pay by (optional)', 'ชำระภายใน (ไม่บังคับ)')}<input class="input mt-1 block" type="date" bind:value={form.dueOn} /></label>
-      <label class="flex min-h-11 items-center gap-2"><input type="checkbox" bind:checked={form.allowCode} />{say('Allow discount codes', 'ให้ใช้โค้ดส่วนลดได้')}</label></div>
+      <label class="flex min-h-11 items-center gap-2"><input type="checkbox" bind:checked={form.allowCode} />{say('Allow discount codes (customer must sign in)', 'ให้ใช้โค้ดส่วนลดได้ (ลูกค้าต้องเข้าสู่ระบบ)')}</label></div>
     <button class="btn btn-primary" disabled={!!busy}>{#if busy === 'create'}<BrandLoader size="inline" label={say('Creating…', 'กำลังสร้าง…')} />{:else}{say('Create payment link', 'สร้างลิงก์ชำระเงิน')}{/if}</button>
   </form>
 

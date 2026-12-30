@@ -8,7 +8,7 @@ import { HttpError } from '../src/lib/server/http.ts';
 import { SupabaseRequestError } from '../src/lib/server/supabase.ts';
 import { isPrivateRoute } from '../src/lib/seo.ts';
 
-const NOW = Date.parse('2026-12-23T03:00:00Z'), TOKEN = 'a'.repeat(32), ID = '11111111-1111-4111-8111-111111111111';
+const NOW = Date.parse('2026-12-23T03:00:00Z'), TOKEN = 'a'.repeat(32), ID = '11111111-1111-4111-8111-111111111111', MEMBER = '33333333-3333-4333-8333-333333333333';
 const form = { customerName: 'คุณเอ', customerEmail: 'a@example.test', locale: 'th', currency: 'thb', items: [{ description: 'เปลี่ยนนวม', unitAmount: 50000, quantity: 2 }], note: '', dueOn: null, allowCode: true };
 
 test('typed prices become exact amounts', () => {
@@ -28,13 +28,14 @@ test('a bill needs a name, real items, a payable total and a due date still ahea
 function shop(over: Partial<Bill> = {}) {
   let bill: Bill = { id: ID, number: 12, token: TOKEN, customerName: 'A', customerEmail: 'a@example.test', locale: 'th', currency: 'thb', items: form.items, note: '', dueAt: null, allowCode: true, status: 'open', subtotal: 100000,
     discountCode: null, discountPercent: null, discountAmount: 0, total: 100000, attempt: 0, sessionId: null, paymentIntentId: null, paidAt: null, paidAmount: null, refundedAmount: 0, needsReview: false, emailedAt: null, createdAt: '', ...over };
-  const sessions = new Map<string, any>(), created: any[] = [], expired: string[] = [], calls: string[] = [];
+  const sessions = new Map<string, any>(), created: any[] = [], expired: string[] = [], calls: string[] = [], sent: Record<string, any> = {};
   const hooks: { attach?: () => void; code?: unknown } = {};
   const deps = {
     env: (n: string) => ({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', APP_ORIGIN: 'https://s.test' } as Record<string, string>)[n], now: () => NOW,
+    customer: async () => ({ id: MEMBER }),
     rates: async () => ({ usdThb: 36, jpyThb: 0.24, date: '2026-12-22', source: 'Frankfurter' as const }),
     rpc: async (name: string, a: any) => {
-      calls.push(name);
+      calls.push(name); sent[name] = a;
       if (name === 'repair_bill_by_token') return a.p_token === TOKEN ? { ...bill } : null;
       if (name === 'check_repair_discount') return hooks.code ?? { state: 'ok', code: String(a.p_code), percent: 10, maxOffBaht: null, forRepair: true, forProducts: false };
       if (name === 'begin_repair_payment') { if (bill.sessionId !== a.p_previous_session) throw new SupabaseRequestError(502, '40001'); bill = { ...bill, attempt: bill.attempt + 1, sessionId: null, discountCode: a.p_code, discountPercent: a.p_percent, discountAmount: a.p_discount, total: bill.subtotal - a.p_discount }; return { ...bill }; }
@@ -49,7 +50,7 @@ function shop(over: Partial<Bill> = {}) {
       expire: async (id: string) => { const s = sessions.get(id); if (s.status !== 'open') throw Error('not open'); s.status = 'expired'; expired.push(id); return s; },
     }),
   };
-  return { deps: deps as any, sessions, created, expired, calls, hooks, bill: () => bill, set: (v: Partial<Bill>) => { bill = { ...bill, ...v }; } };
+  return { deps: deps as any, sessions, created, expired, calls, sent, hooks, bill: () => bill, set: (v: Partial<Bill>) => { bill = { ...bill, ...v }; } };
 }
 
 test('paying opens Stripe for the exact bill, with PromptPay on baht bills only', async () => {
@@ -69,7 +70,7 @@ test('one bill never has two open payment pages', async () => {
   await payBill(TOKEN, undefined, s.deps);
   assert.deepEqual(await payBill(TOKEN, undefined, s.deps), { url: 'https://checkout.stripe.com/cs_1' }, 'pressing pay again reuses the page');
   assert.equal(s.created.length, 1);
-  await payBill(TOKEN, 'fix10', s.deps);
+  await payBill(TOKEN, 'fix10', s.deps, MEMBER);
   assert.deepEqual(s.expired, ['cs_1'], 'a new price closes the old page first');
   assert.equal(s.created[1].params.line_items[0].price_data.unit_amount, 45000);
   assert.notEqual(s.created[1].options.idempotencyKey, s.created[0].options.idempotencyKey);
@@ -102,15 +103,33 @@ test('cancelled, late and unknown bills cannot be paid, and codes follow the bil
   await assert.rejects(payBill(TOKEN, undefined, shop({ dueAt: '2026-12-01T00:00:00Z' }).deps), code('bill_past_due'));
   await assert.rejects(payBill('b'.repeat(32), undefined, shop().deps), code('bill_not_found'));
   await assert.rejects(payBill('../x', undefined, shop().deps), code('bill_not_found'));
-  await assert.rejects(payBill(TOKEN, 'FIX10', shop({ allowCode: false }).deps), code('discount_not_found'));
+  await assert.rejects(payBill(TOKEN, 'FIX10', shop({ allowCode: false }).deps, MEMBER), code('discount_not_found'));
   const s = shop();
-  assert.deepEqual(await previewBillCode(TOKEN, 'fix10', s.deps), { code: 'FIX10', percent: 10, amountOff: 10000, total: 90000, maxOff: null });
+  assert.deepEqual(await previewBillCode(TOKEN, 'fix10', s.deps, MEMBER), { code: 'FIX10', percent: 10, amountOff: 10000, total: 90000, maxOff: null });
   s.hooks.code = { state: 'ok', code: 'SHOP', percent: 10, forRepair: false, forProducts: true };
-  await assert.rejects(previewBillCode(TOKEN, 'SHOP', s.deps), code('discount_no_items'));
+  await assert.rejects(previewBillCode(TOKEN, 'SHOP', s.deps, MEMBER), code('discount_no_items'));
   s.hooks.code = { state: 'ok', code: 'MAX', percent: 50, forRepair: true, maxOffBaht: 100 };
-  assert.equal((await previewBillCode(TOKEN, 'MAX', s.deps)).amountOff, 10000);
+  assert.equal((await previewBillCode(TOKEN, 'MAX', s.deps, MEMBER)).amountOff, 10000);
   const tiny = shop({ subtotal: 1000, items: [{ description: 'x', unitAmount: 1000, quantity: 1 }] });
-  await assert.rejects(previewBillCode(TOKEN, 'FIX10', tiny.deps), code('bill_total_too_small'));
+  await assert.rejects(previewBillCode(TOKEN, 'FIX10', tiny.deps, MEMBER), code('bill_total_too_small'));
+});
+const publicPost = (body: unknown) => new Request('https://s.test/api/pay', { method: 'POST', headers: { origin: 'https://s.test', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+test('a code on a repair bill needs a signed-in member, while paying without a code does not', async () => {
+  const s = shop();
+  s.deps.customer = async () => { throw new HttpError(401, 'unauthenticated'); };
+  for (const action of ['check', 'pay']) assert.equal((await handlePublicBill(publicPost({ action, token: TOKEN, code: 'FIX10' }), s.deps)).status, 401, action);
+  assert.equal(s.calls.includes('check_repair_discount'), false, 'a guest cannot even find out whether a code exists');
+  assert.equal(s.created.length, 0);
+  assert.equal((await handlePublicBill(publicPost({ action: 'pay', token: TOKEN }), s.deps)).status, 200);
+  assert.equal('p_customer_id' in s.sent.begin_repair_payment, false);
+  await assert.rejects(payBill(TOKEN, 'FIX10', s.deps), (e: HttpError) => e.status === 401);
+});
+test('the member who uses a code on a repair bill is recorded with it', async () => {
+  const s = shop();
+  assert.equal((await handlePublicBill(publicPost({ action: 'check', token: TOKEN, code: 'FIX10' }), s.deps)).status, 200);
+  assert.equal(s.sent.check_repair_discount.p_customer_id, MEMBER);
+  assert.equal((await handlePublicBill(publicPost({ action: 'pay', token: TOKEN, code: 'FIX10' }), s.deps)).status, 200);
+  assert.equal(s.sent.begin_repair_payment.p_customer_id, MEMBER);
 });
 test('the public page never exposes the email, the internal id or Stripe ids', async () => {
   const s = shop();

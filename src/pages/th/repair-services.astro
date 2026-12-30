@@ -121,6 +121,15 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
       </div>
     </div>
 
+    <!-- Clarinet Section -->
+    {clarinetServices.length > 0 && <div class="mb-32" id="clarinet">
+      <div class="mb-12 text-center">
+        <h2 class="font-serif text-4xl font-light mb-4">คลาริเน็ต</h2>
+      </div>
+      <div class="repair-cards">
+        {clarinetServices.map(entry => <CustomRepairCard {entry} lang="th" group="clarinet" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}
+      </div>
+    </div>}
     <!-- Bassoon Section -->
     <div>
       <div class="mb-12 text-center">
@@ -173,14 +182,6 @@ const clarinetServices = customServices.filter(entry => entry.instrument === 'cl
         {customServices.filter(entry => entry.instrument === 'bassoon').map(entry => <CustomRepairCard {entry} lang="th" group="bassoon" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}
       </div>
     </div>
-    {clarinetServices.length > 0 && <div class="mt-24">
-      <div class="mb-12 text-center">
-        <h2 class="font-serif text-4xl font-light mb-4">คลาริเน็ต</h2>
-      </div>
-      <div class="repair-cards">
-        {clarinetServices.map(entry => <CustomRepairCard {entry} lang="th" group="clarinet" {canEdit} order={repairDisplayOrder(repairGuide, entry.instrument, entry.service)} />)}
-      </div>
-    </div>}
     {otherServices.length > 0 && <section class="mt-24">
       <h2 class="font-serif text-4xl mb-8 text-center">เครื่องดนตรีอื่นๆ</h2>
       <div class="flex flex-wrap justify-center gap-8">
